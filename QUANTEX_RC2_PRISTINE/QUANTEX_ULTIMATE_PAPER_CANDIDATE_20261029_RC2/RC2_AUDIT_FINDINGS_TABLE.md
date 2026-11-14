@@ -1,0 +1,17 @@
+# Audit findings - RC2 status
+
+Statuses: FIXED AND TESTED / PARTIALLY FIXED / UNFIXED / NOT VERIFIED. Every finding was reproduced on RC1 first (`docs/evidence/audit_findings_RC1_vs_RC2.txt`) and then on RC2 with the identical script.
+
+| id | sev | finding | status | evidence |
+|---|---|---|---|---|
+| F-01 | P0 | gateway type check is not a safety boundary | **FIXED AND TESTED** | RC1: hostile subclass accepted, spy saw `create_market_order`, `is_dry_run=True`. RC2: no submitter/gateway/ledger exists in the runtime; a hostile gateway attached in every attribute slot of `ExecutionEngine`/`BrokerAdapter` sees 0 calls through every production method; AST scan finds 0 order/cancel/balance/reconcile calls in any runtime module; no runtime import of the reference module. `test_paper_only_boundary_p0.py` 97/97. |
+| F-02 | P1 | entry-delay movement not applied to the fill | **FIXED AND TESTED** | RC1: observed 50 400 -> fill 50 080 (ignored). RC2: 50 410.08 (observed + costs). Both root causes fixed (the fill model and the argument-less `fetch()` call). BUY/SELL x up/down moves, stale/NaN/absurd/missing observations, bracket check, shutdown during delay: section B/D. |
+| F-03 | P1 | simulator exception -> ideal fill | **FIXED AND TESTED** | RC1: filled at the ideal price with zero slippage. RC2: no fill, no position, no journal/db/persist/guardian/risk calls, structured record + JSONL, next attempt recovers. Also NaN/negative/missing outputs, missing simulator, missing ATR, broker refusal. Section E. |
+| F-04 | P2 | ATR units mismatch | **FIXED AND TESTED** | RC1 applied 0.16 % for ATR 0.2 %; RC2 0.02 % (formula-exact). Price-level invariance, monotonicity, three modes, invalid-unit rejection, end-to-end through `_execute` (the `atr_ratio` is deliberately set to 3.0 and has no effect). Section A, C. |
+| F-05 | P2 | cleanup gap on unexpected startup exception | **FIXED AND TESTED** | RC1: worker A shutdowns=0, backups=0. RC2: worker A shut down once, backup once, status `error` with details, events `scanner_error` then `scanner_cleanup_complete`. Also SystemExit, loop crash, 4 repeated start/stop cycles, blocked startup, start-during-stopping, stale-session cleanup no-op, abandoned-session cleanup. Limitation: a thread blocked in a call cannot be interrupted (status stays `stopping`, cleanup deferred and tested). |
+| F-06 | P2 | emergency_kill not application-wide | **FIXED AND TESTED** | RC1: strategy fill and BrokerAdapter fill ACCEPTED after `emergency_kill()`. RC2: all 5 activation entry points block all fill routes (engine order, bracket, broker, strategy `_execute`); concurrency test: 0 fills among calls started after the acknowledgement; audited release; positions untouched. No dashboard BUTTON was added (API only); the UI was not re-verified in a browser. |
+| F-07 | P1 | (not in the audit) cold-start sizing ~0 | **FIXED AND TESTED** | section G; fixture run now sizes 0.011 BTC (about $319) instead of 1e-06. |
+| - | - | Windows installation and UI | **NOT VERIFIED** | no Windows environment available |
+| - | - | public market candles processed | **NOT VERIFIED** | exchange hosts do not resolve from the sandbox |
+| - | - | strategy-generated paper trade | **NOT VERIFIED** (none observed) | the one fixture session produced a HOLD from the strategy; its fill was injected and is labelled as such |
+| - | - | profitability | **NOT ESTABLISHED** | no claim is made |

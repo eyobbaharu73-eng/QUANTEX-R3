@@ -1,0 +1,15 @@
+RC1 (QUANTEX_ULTIMATE_PAPER_CANDIDATE_20261028_RC1):
+F-01 | REPRODUCED: hostile subclass accepted; spy saw ['create_market_order']; result.is_dry_run=True
+F-02 | delayed entry (observed 50400): fill=50080.0  -> IGNORES the observed price (fill stays near the signal price 50000)
+F-03 | FILLED at ideal price 50000.0 with zero simulated slippage (fail-OPEN)
+F-04 | slippage applied = 0.1600%  (correct ATR/close model: 0.0200% ; old atr_ratio*0.01 model: 0.1600%)
+F-05 | status=error; worker A shutdowns=0; backups=0; events=['worker_starting', 'worker_started', 'worker_starting', 'scanner_error']
+F-06 | after ExecutionEngine.emergency_kill(): strategy fill ACCEPTED (not blocked); BrokerAdapter paper fill ACCEPTED (not blocked)
+
+RC2 (QUANTEX_ULTIMATE_PAPER_CANDIDATE_20261029_RC2):
+F-01 | NOT REPRODUCIBLE: no submitter/gateway exists in the runtime (module 'quantex_engine' has no attribute 'SimulatedOrderGateway')
+F-02 | delayed entry (observed 50400): fill=50410.08  -> uses the observed price
+F-03 | no fill, no position (fail-closed); rejection=simulation
+F-04 | slippage applied = 0.0200%  (correct ATR/close model: 0.0200% ; old atr_ratio*0.01 model: 0.1600%)
+F-05 | status=error; worker A shutdowns=1; backups=1; events=['worker_starting', 'worker_started', 'worker_starting', 'scanner_error', 'scanner_cleanup_complete']
+F-06 | after ExecutionEngine.emergency_kill(): strategy fill refused; BrokerAdapter paper fill refused

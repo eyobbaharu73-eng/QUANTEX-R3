@@ -1,0 +1,53 @@
+{
+  "evidence_class": "A (fixture, synthetic data, real code)",
+  "market_data": "SYNTHETIC random walk (network mocked)",
+  "startup_ok": true,
+  "broker_mode": "paper",
+  "dry_run": true,
+  "model_trained": true,
+  "fitted_features": 33,
+  "feature_frame_atr_pct_last": null,
+  "strategy_decision": {
+    "final_signal": "HOLD",
+    "confidence": 0.0,
+    "grade": "C",
+    "regime": "range",
+    "block_reasons": null
+  },
+  "strategy_generated_fill": false,
+  "candle_gate": {
+    "checks_run": 1,
+    "candles_dropped": 1,
+    "drop_rate_pct": 100.0
+  },
+  "fixture_fill": {
+    "note": "FIXTURE: injected BUY candidate; NOT strategy-generated",
+    "result": {
+      "executed": true,
+      "signal_id": "20261029_185628_736630_BUY",
+      "direction": 1,
+      "entry": 28840.208458,
+      "stop": 28778.8,
+      "target": 28896.7,
+      "size_units": 0.011048765,
+      "risk_pct_used": 0.5
+    },
+    "position": {
+      "entry": 28840.208458,
+      "stop": 28778.8,
+      "target": 28896.7,
+      "size_units": 0.011048765,
+      "entry_fee": 0.3186486858034544,
+      "fee_rate": 0.001,
+      "entry_fee_matches_notional_x_rate": true
+    },
+    "signal_price": 28825.961564486362,
+    "atr_fraction": 0.0008180021769931592,
+    "entry_vs_last_close_pct": 0.0494,
+    "expected_slippage_pct_at_jitter_1": 0.0423,
+    "position_notional_usd": 318.65
+  },
+  "open_trades_in_db": 0,
+  "restart_startup_ok": true,
+  "restart_restored_position": true
+}

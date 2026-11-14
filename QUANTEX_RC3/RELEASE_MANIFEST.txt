@@ -1,0 +1,136 @@
+QUANTEX ULTIMATE - RELEASE MANIFEST
+====================================
+Release:            QUANTEX_ULTIMATE_PAPER_CANDIDATE_20261029_RC2
+Baseline:           QUANTEX_ULTIMATE_PAPER_CANDIDATE_20261028_RC1 (ZIP SHA-256 6657a4360611234cd3ddf2b06de3f4248f4af359d709873803c13f87ab0d38f7)
+Build date:         2026-10-29 19:02 UTC
+Status:             READY FOR WINDOWS SMOKE TEST (not Windows-verified)
+Python requirement: 3.12.x (64-bit) exactly; Windows 10/11 x64, >=4 GB RAM, >=3 GB free disk
+Mode:               PAPER ONLY - public market data + simulated execution
+ZIP SHA-256:        published in QUANTEX_ULTIMATE_PAPER_CANDIDATE_20261029_RC2.zip.sha256 (an archive cannot contain its own hash)
+Source-tree hash:   19e8ec3ae679ba18c9755285e138f3fa4ad489759ab8e435adf2732c9834fe21
+                    (SHA-256 over the "hash  path" lines below, in the order listed, joined by newlines; covers every file except this manifest)
+
+Validation (details: VALIDATION_REPORT.md)
+  harness (stage_v_validation.py --strict, fresh venv): PASS - 48 passed, 0 failed, 0 skipped (48 checks)
+  PipelineParity:                  PASS
+  individual assertions:           918 passed, 0 failed, 0 skipped (21 scripts)
+  environment: Python 3.12.3 on Linux x86_64; NOT run on Windows; NO exchange data reached
+
+Dependency pins (requirements.txt)
+  flask==3.1.3
+  flask-socketio==5.6.1
+  python-socketio==5.16.4
+  numpy==2.5.2
+  pandas==3.0.5
+  scikit-learn==1.9.0
+  xgboost==3.4.1
+  lightgbm==4.7.0
+  joblib==1.6.0
+  ccxt==4.5.77
+  ta==0.11.0
+  yfinance==1.7.0
+  requests==2.34.2
+  psutil==7.2.2
+  (requirements-dev.txt adds pyflakes==4.0.3; transitive dependencies are not pinned)
+
+Known limitations
+  - Windows, real exchange data and a strategy-generated paper trade: not tested.
+  - No profitability claim of any kind.
+  - CONTINUITY_PACKAGE/* is historical and cross-references some files never shipped.
+
+File SHA-256 (95 files)
+  d0f62bbbbeb610feea334859dbc728f2fb66667581cc55cd20a0510a1978ee90  CHANGELOG_FINAL_REMEDIATION.md
+  c39de72506cf81ef7c9df2f99aa6797f8edd635729172ae1f914b7f084466c4b  CHANGELOG_INTERIM_FIX1.md
+  bcf0ed698a3f1148787490b4fc58a75cc56293238438f03c1e64999b3f4bb646  CHANGELOG_PRETRAINING_INTEGRITY_FIXES.md
+  4fb139a1d6ecc5d8b0bad688e76828a6df95f9ab36c2a8e119e0664964aeff80  CHANGELOG_RC1_RECOVERY.md
+  051568947263f6d045921e731c69ce0a43dc3fec233b880cead902978e43bcf7  CHANGELOG_RC2.md
+  b8d4cb920269a47fff65c0983669652543ac5627c2cf62c5e4920cf7b0575b24  CHANGELOG_RELEASE_HARDENING_P1.md
+  e1c915af55df47c9572e3772c84a6f692d24612a544060416727bb5b3e4b1463  CONTINUITY_PACKAGE/ARCHITECTURE.md
+  fbeb2c2d5af712ead80ed53a80692d879fc9efa63c2a0478031019cf1d9b8491  CONTINUITY_PACKAGE/CHANGELOG_RS1.md
+  76d786b247aa74533c6c4d701818a74e570ca164bd568878e4662d3f143ba28c  CONTINUITY_PACKAGE/CHANGELOG_STAGE_F1.md
+  e29a8c3b633b90c13f2a6b126f4a0e5a9b564a4ff3c7839cd129946924458894  CONTINUITY_PACKAGE/CONTINUITY_NOTE.md
+  93602f154cc01d79223bf2b3bacc62faf64a8f5ef0a16611d11aa49660e5d068  CONTINUITY_PACKAGE/CURRENT_STATE.md
+  c1ac5b04e78b1c7793240e00b2ea7e9a0d0862ebe1df8d79050e71fd57e5990a  CONTINUITY_PACKAGE/DECISION_LOG.md
+  79dab82b04c2bdde08ceede58035b8815aa003d30a5f17c11e54c06abe493ef1  CONTINUITY_PACKAGE/DEPLOYMENT_GUIDE.md
+  a6545e7d06eafa84f055efa04234ec264e7f35d8da439b58198832f20c99a242  CONTINUITY_PACKAGE/KNOWN_BUGS.md
+  24f1ef69a3c7a280f836f4b9b874e4d2726a12eb6b7e18fdc331743f3bcb4288  CONTINUITY_PACKAGE/NEXT_TASKS.md
+  78a07fa457dadcbb5f98e0d2181b2074adf7086829976efab1995b5fb09bf0d1  CONTINUITY_PACKAGE/PAPER_TRADING_GUIDE.md
+  bfdb05434463690e1deca464c66a1f6960c10f81945a54c3029b46ab2c3c8b2c  CONTINUITY_PACKAGE/RISK_REGISTER.md
+  131d177d0d59a69dc17a3fa171ddb626ee0e65f63b3511cbe0ceb153f33bbc5f  CONTINUITY_PACKAGE/RUNTIME_STABILIZATION_REPORT.md
+  65f06ff4e046c071e518d7ebec2146c08f807c26fd12ebfff891be74a4042ffb  CONTINUITY_PACKAGE/TROUBLESHOOTING.md
+  01c8fdb81fb0a61cc252b882dda24039814365b0d7f3f4acbc10cb58c8f9d132  END_TO_END_EVIDENCE_REPORT.md
+  1eac2b1a14b1840bb5d4479b482c45b43bf740cb88b9d9f1a632833bd48ceb09  PAPER_ONLY_SAFETY_REPORT.md
+  3388a3e8a8e16535e83643aa3b971165375a13d76ff34845b8831e1f165e164a  PATCH_NOTES_BUG001_BUG002.md
+  f0f6b02eb78c3872b7e5cd469a8639b91ba24d0409a15572576c106d4772f423  QUANTEX_DATA_ACQUISITION_LOADER_PHASE_REPORT.md
+  d7dffc629360b6d93d8603f53897591667aa64aba6a890eb22e7dd4a2c6a5775  QUANTEX_PRETRAINING_FIX_REPORT.md
+  b15c8ad625c40e8dcb03deea4b355acfc54f6e12d7a0a8dd5e38fb7db28af4a7  QUANTEX_PRETRAINING_INTEGRITY_GATE_REPORT.md
+  4db91b2a963ad9fa6a076491fd82ba3ccc4420c0ac214949f55334fc9b100290  QUANTEX_REAL_MARKET_DATA_PAPER_REPORT.md
+  8ceafe02b8eb0c1564745aff31a328849549404b4eff77f1b078a058ca5794b4  QUANTEX_RELEASE_PREVIEW.md
+  f053db678cf2e4949934ae549986a8dc5c965ec0a7ca80b1d2dce9ebc527d59d  RC2_AUDIT_FINDINGS_TABLE.md
+  9708431badacc6b44a1c189b113223ba607fe499a3f1ab1503abc444d6e30c97  README.md
+  857c5d7b40a576bbe0e8a14bc26eb9c7300f3a792f268c7e577d0a33d514b127  RELEASE_NOTES.md
+  09c74a79de942334815f07eff94b331d77dba0f7cebff513612b1cabf584a225  VALIDATION_REPORT.md
+  a1feea24068a3e262a3623302dbe3b816480cf7dc59ae4fc3c9ff69f84e9ff63  app.py
+  20ed4170ae64fa752c47243db88793760a78bf032a67948fd42b9333f56861de  check_system.py
+  b500a45d5911c09e1adb9859574053b57ce2084359c0aac1e17768ae6076c1f3  database/schema.sql
+  739cf2e9309c4a06e34ea27514b71fb8113f4b7c5b313515c96ddd4b01dfc888  diagnose_installation.py
+  1aca81d43dacbdf96f082b262a337562d478c2383e6c808207c08cd0164f59cb  docs/INSTALLATION.md
+  0a4098f11b761e391299731e8d2c1296bc681e004be15a33d9b3160807529a96  docs/INSTALLATION_DIAGNOSTIC_REPORT.md
+  cf63e0e938e9e8b0181ec182fe00c1efb5f8ae18e112a87c9f7ad0459973bd9e  docs/PROJECT_STRUCTURE_STAGE_F1.md
+  26b236e478a1f793f673bb6a951771f531f3b6b108f44e25f940e6b3af2a0cec  docs/QUANTEX_QUANT_RESEARCH_ROADMAP.md
+  1e2443247aed2c2f4f16e46c7c5edf39c48beafa52ab52be6c344bbeec03e39c  docs/RC1_CHANGES.diff
+  2921ccdea945027dce6237f54b8bdc7515bdfa6c920e79c80583490cbec36350  docs/RC2_CHANGES.diff
+  5838a6fa0a578343a8f3151098ff579c69bb71f9f8f703f7dafcebb022ca521d  docs/README_STAGE_F1.md
+  45a4fc116d942f6810e3972b6ba886d585d99d61a49008a08678ad597ccbf1c0  docs/RELEASE_VALIDATION_REPORT.md
+  13f5ee4a941f3c716f129a93375b570ac15c13c0c56fc777304510f32d01d845  docs/VALIDATION_REPORT_STAGE_F1.md
+  a638635762159614e18e1d4ab4fe9b7a38371d362e5c3b707738b7f7b2f7cda2  docs/evidence/audit_findings_RC1_vs_RC2.txt
+  cb2dc6064d0efbd20972129d135618681ff49116038ccc17176d0ba5f50100bd  docs/evidence/e2e_fixture_session.json
+  8eaac9c9742d4535858016683a74534440a8feaf9fe7d6bb86aa2cd1828439fe  docs/evidence/pip_freeze_rc2_clean_venv.txt
+  79bec7eb8bd4864974ad469260569d2bb32a4bd762d8e5838804f9674844e929  docs/evidence/repro_audit_findings.py
+  55a325b727fb4c3eddfa398dcf1c2f26590fd880ff0ed3341f23ea5a6d7d897c  health_check.bat
+  f2421fd276c5fbdf380d88287effd545b093cd8991c59496510a72408a40bf9e  historical_data_acquisition.py
+  704278fe7f3cc700c79963e01c1e67f8e41e37f9aa26af2bb0ec4486a9b73e21  historical_dataset_loader.py
+  d9aff647241402548d633509db48cb25b370ed2858f72db434c54446f6c77d94  install_requirements.bat
+  cb85e26db86b42046d49cbd2b1c67154a58144615eaeef334e317593ae19bae6  multi_symbol.py
+  f2ec412cb67a96247c79ce7c79cbbee8f03f29a72b2c6b5769221af5a48996f2  package_info.json
+  bf4e069c8765da848ab05728e45cd3b8eedccadb46db4376d53bed13995499be  quantex_connectivity_check.py
+  60d3d2ba5913b22d2ed68b0f001a1d7642422684be5177bffc7a43aa6f154508  quantex_engine.py
+  77c046aa966e9404c68298abcdedea368adb316550f9d628fc2e039ff9c56a3c  requirements-dev.txt
+  036ac4b1548690f82b03a0dcaabc6b9927791645da2963bcd8235a1f1fa9c85c  requirements.txt
+  9479b0dbce52b8fb50c7b53fc6c3275c3eaa3fd9e8e68d597326f097f64e9ff5  run_dashboard.bat
+  7ce3556f5e400de5692474f43f2491ebee22825db0e34371db41b12db0836b85  run_engine.bat
+  0d7372f3ff8bf29a324d8413542f54209789d0a40e2b2d5469d10d4aa8fdddf7  run_paper_trade.bat
+  db8f3d20354d50eb3a692d54bd3024abe6febf1d7473935d3bf414a23ceb54a7  runtime_validation.py
+  031137033af849812ada467144aa13360e15318f08068e8c772a8988489b6895  setup.ps1
+  c9554d06c31b4f8e77aeb52724a340c1a58545361c4c864b98ff8dde24dadae7  setup_check.py
+  fa0ce6a2a9bb053047afe1d5c1f309ce16be591a266e98e0e93d05f6a2dfb39c  setup_windows.bat
+  ccaaf79d4e7ba67a355463b8c31136905ef017c028e006f671d0d58e424ccd4b  stage_v_validation.py
+  e0f2a60f1fb44bedead1a7ed151e43e962d6dae033d028f897f798ddd8cb6373  static/script.js
+  f75dededa600f2784fbf4d9bc635f94a3158bb9df3ce0d0208d3eff4e9a509fb  static/style.css
+  605a86c86fac4085ea2485c12f43c52277d69389bd039d6adbc6dc508b285d72  stop_engine.bat
+  94e35948bdba1c7dbe2a1a07ef12be96d630d08a8f0c092f4ee944ad6034c5e7  templates/index.html
+  e0bf2a0a5741003e1db42e0f9cdaec1e4f15aa0389462d9734e43ec9c6fe5af4  tests/_reference_order_protocol.py
+  b161421a12e21249a72ccfc65e8bfb7194d445e0040dcfb3cca4a370d486db9f  tests/fixture_e2e_paper_session.py
+  8d1b23039aca4986e5f5ba70ca3ab9f36b69e94e3c479e18d72d2ba4500b09da  tests/test_check_system.py
+  db47c4a2230d4ea502994e8d2725de95fee6628392a05873e254840d19def9a3  tests/test_data_acquisition.py
+  caa59839135f4027997ff070967110995b4fb771ebcda6f1902522f41633b248  tests/test_execution_safety_boundary.py
+  477cdff2c4cbc3aa1450e45d1a2de868c0d8bc6424efda0404b7ec46432f59bd  tests/test_feature_selection_leak.py
+  6a5cc675e416fa1c642003c38403a552b33cdf9b1be898bff1b67ede2f0e44f8  tests/test_historical_dataset_loader.py
+  00ccb28b5629d5e7516f01a3f85477da30a57331a7c82f772614aa12953701e2  tests/test_hostile_exchange_spy.py
+  25654180b90b31cf26206c676a96f5444cb40a9aefb93566a4bb246c38c45e6d  tests/test_legacy_cli_boundary.py
+  f87d1f73cae10d2d1636d1a038207dbe5ad7ad7e3533bf14e3266af508e7733e  tests/test_lookahead_integrity.py
+  bf7b02154c42989c61265d846ec22103ae65eadc2c6111503ee320d0ea99da71  tests/test_model_lifecycle.py
+  96d19f4e7b961440681125ab894aad53da024e375515484bcb80b2a463509841  tests/test_paper_accounting.py
+  3814b1e8d4cb93328812d00466210005ded2cfdf370bddd0fa7ddc6a420c77eb  tests/test_paper_only_boundary_p0.py
+  2661199b665bfff5d060e5ef59bcca6c17d5fb7768d35f2a6cbf317a73da1ce8  tests/test_production_path_restart_integrity.py
+  2fb420cde9d4ef8f59584c1d52581d925b85b966daa115c36b3b65d6af496f5c  tests/test_public_paper_mode.py
+  591fb769da4b34602c3b05f33f1d29be68f16df835debb3c5461a864eff8c450  tests/test_rc2_execution_simulation.py
+  02a21f8e4f48ec2760b3c9cb9013a8e85f6333ed0f2f1d221312fc7ca1c5ce70  tests/test_rc2_halt_and_lifecycle.py
+  3147629ed59608a950d7eb41c879f8a43def430a6f64a179ef004775e712c2fe  tests/test_recovery_fixes.py
+  ab214ec67a621c9dedb828d2321acc1aa14f1adfb88be6c054cb35ff08694d42  tests/test_restart_integrity.py
+  71d4fad27bccb4cfc6644c4a5657324638c4c111cd90c8333bdf2781253b71df  tests/test_rs1_stabilization.py
+  d5d80877e3fffd48056c62da3acfa4c47f3683ace07975a59da030c21d431519  tests/test_security_fixes.py
+  7ecd546e86e6b9469ef05fad8958b2044285c0b1eb1f340c7a029bea80b9bc20  tests/test_startup_recovery.py
+  b267cc0b95a2acb7ef14b7953f171f5c73dec0ce5cc294fd3d8e749c5875784d  tests/test_windows_scripts_consistency.py
+  b65bffdf7dcc760dfe166d886f6590d7391ccccdda454b50e5dbda97bd44fdd3  verify_install.py
+  5cb893a89fa0091ad993f2e4b95903ee8259f3e5af3f1ab2cc039a1e9762241a  verify_installation.py

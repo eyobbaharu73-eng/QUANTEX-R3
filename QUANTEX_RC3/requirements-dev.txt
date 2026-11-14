@@ -1,0 +1,6 @@
+# QUANTEX validation tooling. Install with:
+#   .venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+# (setup_windows.bat / setup.ps1 already do this.) Runtime-only installs
+# use requirements.txt. pyflakes is REQUIRED by `stage_v_validation.py --strict`.
+-r requirements.txt
+pyflakes==4.0.3

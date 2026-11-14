@@ -1,0 +1,6 @@
+{
+  "name": "QUANTEX RC3 Quantitative Research & Repair Audit System",
+  "description": "Safe, auditable, and resilient paper-trading research environment featuring forensic audit remediation, transaction integrity, fail-closed safety gates, and regression verification.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

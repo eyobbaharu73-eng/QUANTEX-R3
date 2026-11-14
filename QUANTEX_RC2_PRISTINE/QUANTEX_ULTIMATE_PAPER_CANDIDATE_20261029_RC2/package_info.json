@@ -1,0 +1,37 @@
+{
+  "package_name": "QUANTEX Ultimate - paper-trading research system",
+  "release_name": "QUANTEX_ULTIMATE_PAPER_CANDIDATE_20261029_RC2",
+  "baseline": "QUANTEX_ULTIMATE_PAPER_CANDIDATE_20261028_RC1",
+  "baseline_zip_sha256": "6657a4360611234cd3ddf2b06de3f4248f4af359d709873803c13f87ab0d38f7",
+  "build_date": "2026-10-29 19:02 UTC",
+  "status": "READY FOR WINDOWS SMOKE TEST",
+  "mode": "PAPER ONLY - public market data + simulated execution",
+  "python_requirement": "3.12.x, 64-bit",
+  "recommended_installer": "setup_windows.bat",
+  "entry_points": {
+    "dashboard": ".venv\\Scripts\\python.exe app.py",
+    "validation": ".venv\\Scripts\\python.exe stage_v_validation.py --strict",
+    "connectivity": ".venv\\Scripts\\python.exe quantex_connectivity_check.py"
+  },
+  "validation": {
+    "harness_checks": {
+      "passed": 48,
+      "failed": 0,
+      "skipped": 0,
+      "total": 48
+    },
+    "pipeline_parity_validator_passed": true,
+    "test_scripts": 21,
+    "individual_assertions": {
+      "passed": 918,
+      "failed": 0,
+      "skipped": 0
+    },
+    "environment": "Python 3.12.3 on Linux x86_64",
+    "windows_tested": false,
+    "real_exchange_data_tested": false,
+    "strategy_generated_paper_trade_observed": false
+  },
+  "details": "VALIDATION_REPORT.md",
+  "manifest": "RELEASE_MANIFEST.txt"
+}

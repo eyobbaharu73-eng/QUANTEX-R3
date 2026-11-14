@@ -1,0 +1,2085 @@
+--- a/setup_windows.bat
++++ b/setup_windows.bat
+@@ -18,39 +18,65 @@
+ set LOGFILE=installation_setup_log.txt
+ echo QUANTEX installation log - %DATE% %TIME% > "%LOGFILE%"
+ 
+-REM -- Step 1-2: Detect Python, display version ----------------------
++REM -- Step 1-2: Find a 64-bit Python 3.12 interpreter ----------------
++REM The python.exe first on PATH is NOT trusted (it may be 3.13). The py
++REM launcher is asked for 3.12 explicitly, then PATH python is accepted
++REM only if it is itself 64-bit 3.12. Other Python versions stay installed.
+ echo [1/9] Detecting Python...
+-where python >nul 2>>"%LOGFILE%"
+-if errorlevel 1 (
+-    call :FAIL "Python not found on PATH" ^
+-        "where python" ^
+-        "No 'python' command found. Install Python from https://python.org and make sure 'Add python.exe to PATH' is checked during install, then re-run this script."
+-    exit /b 1
+-)
+-for /f "delims=" %%v in ('python --version 2^>^&1') do set PYVER=%%v
+-echo       Found: %PYVER%
+-echo Found: %PYVER% >> "%LOGFILE%"
+-echo.
+-
+-REM -- Step 3: Check the version is supported -------------------------
++set "PY312="
++where py >nul 2>>"%LOGFILE%"
++if not errorlevel 1 (
++    for /f "delims=" %%p in ('py -3.12 -c "import sys; print(sys.executable)" 2^>nul') do set "PY312=%%p"
++)
++if defined PY312 (
++    "%PY312%" -c "import sys; sys.exit(0 if (sys.version_info[:2]==(3,12) and sys.maxsize>2**32) else 1)" >nul 2>&1
++    if errorlevel 1 set "PY312="
++)
++if not defined PY312 (
++    where python >nul 2>>"%LOGFILE%"
++    if not errorlevel 1 (
++        python -c "import sys; sys.exit(0 if (sys.version_info[:2]==(3,12) and sys.maxsize>2**32) else 1)" >nul 2>&1
++        if not errorlevel 1 (
++            for /f "delims=" %%p in ('python -c "import sys; print(sys.executable)"') do set "PY312=%%p"
++        )
++    )
++)
++set "PYVER=none found"
++del "%TEMP%\qtx_pyver.txt" 2>nul
++if not defined PY312 (
++    where python >nul 2>>"%LOGFILE%"
++    if not errorlevel 1 python --version > "%TEMP%\qtx_pyver.txt" 2>&1
++    if exist "%TEMP%\qtx_pyver.txt" set /p PYVER=<"%TEMP%\qtx_pyver.txt"
++    call :FAIL "Unsupported Python version (!PYVER!)" ^
++        "py -3.12 --version" ^
++        "No 64-bit Python 3.12.x was found. requirements.txt is pinned to exact versions that need Python 3.12.x (numpy==2.5.2 and xgboost==3.4.1). Install 64-bit Python 3.12 from https://python.org - your other Python versions can stay installed; this script finds 3.12 through the py launcher. Run py -0p to list installed Pythons."
++    exit /b 1
++)
++"%PY312%" --version > "%TEMP%\qtx_pyver.txt" 2>&1
++set /p PYVER=<"%TEMP%\qtx_pyver.txt"
++echo       Found: %PYVER%  (%PY312%)
++echo Found: %PYVER%  (%PY312%) >> "%LOGFILE%"
++echo.
++
++REM -- Step 3: Verify the selected interpreter ------------------------
+ echo [2/9] Checking Python version is supported...
+-python -c "import sys; maj,min=sys.version_info[0],sys.version_info[1]; sys.exit(0 if (maj==3 and min==12) else 1)" 2>>"%LOGFILE%"
++"%PY312%" -c "import sys; sys.exit(0 if (sys.version_info[:2]==(3,12) and sys.maxsize>2**32) else 1)" 2>>"%LOGFILE%"
+ if errorlevel 1 (
+     call :FAIL "Unsupported Python version (%PYVER%)" ^
+-        "python -c \"import sys; print(sys.version_info)\"" ^
+-        "requirements.txt is pinned to exact versions that require Python 3.12.x specifically (numpy==2.5.2 and xgboost==3.4.1 both require Python >=3.12 -- verified against their published metadata). Your Python is %PYVER%. Install Python 3.12 from https://python.org and re-run this script. If you need to stay on your current Python version, contact support with your exact version -- a different, untested-in-this-environment set of pins may be possible."
+-    exit /b 1
+-)
+-echo       OK - Python version is in the supported range.
++        "%PY312% --version" ^
++        "The selected interpreter is not 64-bit Python 3.12.x."
++    exit /b 1
++)
++echo       OK - 64-bit Python 3.12 selected.
+ echo.
+ 
+ REM -- System requirements (Windows version, 64-bit, RAM, disk) --------
+ echo [2b/9] Checking system requirements...
+-python check_system.py >>"%LOGFILE%" 2>&1
+-python check_system.py
++"%PY312%" check_system.py >>"%LOGFILE%" 2>&1
++"%PY312%" check_system.py
+ if errorlevel 1 (
+     call :FAIL "System requirements not met" ^
+-        "python check_system.py" ^
++        "%PY312% check_system.py" ^
+         "See the FAIL lines above (Windows 10/11 x64, 64-bit Python 3.12, >=4 GB RAM, >=3 GB free disk)."
+     exit /b 1
+ )
+@@ -61,10 +87,10 @@
+ if exist .venv (
+     echo       .venv already exists, reusing it.
+ ) else (
+-    python -m venv .venv 2>>"%LOGFILE%"
++    "%PY312%" -m venv .venv 2>>"%LOGFILE%"
+     if errorlevel 1 (
+         call :FAIL "Failed to create virtual environment" ^
+-            "python -m venv .venv" ^
++            "%PY312% -m venv .venv" ^
+             "See %LOGFILE% for the full error. A common cause on Windows is insufficient disk space or permissions in this folder."
+         exit /b 1
+     )
+@@ -87,7 +113,7 @@
+ if errorlevel 1 (
+     call :FAIL "The .venv folder was NOT created by 64-bit Python 3.12" ^
+         ".venv\Scripts\python.exe --version" ^
+-        "Delete the .venv folder and re-run this script with Python 3.12 (64-bit) first on PATH."
++        "Delete the .venv folder and re-run this script (it finds Python 3.12 automatically)."
+     exit /b 1
+ )
+ echo       OK (venv interpreter verified: Python 3.12, 64-bit)
+@@ -106,10 +132,10 @@
+ echo.
+ 
+ REM -- Step 7: Install dependencies ------------------------------------
+-echo [6/9] Installing dependencies from requirements.txt...
++echo [6/9] Installing dependencies from requirements-dev.txt...
+ echo       (this can take several minutes the first time, especially
+ echo        for xgboost/lightgbm - please wait)
+-.venv\Scripts\python.exe -m pip install -r requirements.txt >>"%LOGFILE%" 2>&1
++.venv\Scripts\python.exe -m pip install -r requirements-dev.txt >>"%LOGFILE%" 2>&1
+ if errorlevel 1 (
+     REM Try to pull out the specific failing package line for the
+     REM operator-facing summary, without hiding the full log.
+@@ -118,8 +144,8 @@
+     for /f "delims=" %%e in ('findstr /C:"ERROR:" "%LOGFILE%" 2^>nul') do (
+         if "!FAILDETAIL!"=="see %LOGFILE% for the full error" set FAILDETAIL=%%e
+     )
+-    call :FAIL "pip install -r requirements.txt failed" ^
+-        ".venv\Scripts\python.exe -m pip install -r requirements.txt" ^
++    call :FAIL "pip install -r requirements-dev.txt failed" ^
++        ".venv\Scripts\python.exe -m pip install -r requirements-dev.txt" ^
+         "!FAILDETAIL! -- full output in %LOGFILE%"
+     exit /b 1
+ )
+@@ -163,7 +189,7 @@
+ echo Diagnostic report:   installation_diagnostic_report.txt
+ echo.
+ echo Next steps (run from this folder; no activation needed -- always use the .venv interpreter):
+-echo     .venv\Scripts\python.exe stage_v_validation.py
++echo     .venv\Scripts\python.exe stage_v_validation.py --strict
+ echo     .venv\Scripts\python.exe quantex_connectivity_check.py
+ echo     .venv\Scripts\python.exe app.py        (or double-click run_dashboard.bat)
+ echo (dashboard starts in safe paper-trading mode by default --
+@@ -174,21 +200,24 @@
+ exit /b 0
+ 
+ :FAIL
++set "F1=%~1"
++set "F2=%~2"
++set "F3=%~3"
+ echo.
+ echo ========================================
+ echo   QUANTEX INSTALLATION FAILED
+ echo ========================================
+ echo.
+-echo Python: %PYVER%
++echo Python: !PYVER!
+ echo.
+ echo Failed step:
+-echo   %~1
++echo   !F1!
+ echo.
+ echo Command:
+-echo   %~2
++echo   !F2!
+ echo.
+ echo Error:
+-echo   %~3
++echo   !F3!
+ echo.
+ echo Diagnostic report (if it was reached): installation_diagnostic_report.txt
+ echo Full log: %LOGFILE%
+--- a/setup_check.py
++++ b/setup_check.py
+@@ -44,10 +44,13 @@
+ 
+ 
+ def check_python_version() -> bool:
+-    ok = sys.version_info >= (3, 10)
++    # Must match check_system.py / setup scripts: this release is pinned to
++    # exact dependency versions that need 64-bit Python 3.12.x.
++    ok = sys.version_info[:2] == (3, 12) and sys.maxsize > 2 ** 32
+     ver = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
+-    print(f"  {'OK  ' if ok else 'FAIL'} Python {ver} "
+-          f"{'(>= 3.10 required)' if not ok else ''}")
++    bits = 64 if sys.maxsize > 2 ** 32 else 32
++    print(f"  {'OK  ' if ok else 'FAIL'} Python {ver} ({bits}-bit) "
++          f"{'' if ok else '(64-bit Python 3.12.x required - run setup_windows.bat)'}")
+     return ok
+ 
+ 
+--- a/multi_symbol.py
++++ b/multi_symbol.py
+@@ -1442,6 +1442,8 @@
+         self._thread: Optional[threading.Thread] = None
+         self._stop_flag = threading.Event()
+         self._scanner_status = "idle"   # idle | starting_workers | running | stopping | stopped | error | crashed
++        self._finalize_lock = threading.Lock()
++        self._finalized = False
+ 
+     # RS-1 Task 5: statuses considered "should have a live thread".
+     _ACTIVE_STATUSES = {"starting_workers", "running", "stopping"}
+@@ -1476,13 +1478,15 @@
+             log.warning("MultiSymbolScanner: start() called but already running")
+             return
+         self._stop_flag.clear()
++        qe.SHUTDOWN_EVENT.clear()
++        self._finalized = False
+         self._scanner_status = "starting_workers"
+         self.started_at = datetime.utcnow().isoformat()
+         self._thread = threading.Thread(target=self._run_forever, daemon=True,
+                                         name="quantex-multisymbol-scanner")
+         self._thread.start()
+ 
+-    def stop(self):
++    def stop(self, join_timeout: float = 30):
+         """
+         Sets the stop flag immediately, so the scan loop itself (the
+         `while not self._stop_flag.is_set()` loop in _run_forever)
+@@ -1499,31 +1503,47 @@
+         claiming "stopped" prematurely.
+         """
+         self._stop_flag.set()
++        qe.SHUTDOWN_EVENT.set()          # wake any worker blocked in a fetch back-off
+         self._scanner_status = "stopping"
+         thread_finished = True
+         if self._thread:
+-            self._thread.join(timeout=30)
++            self._thread.join(timeout=join_timeout)
+             thread_finished = not self._thread.is_alive()
+         if thread_finished:
+-            self._scanner_status = "stopped"
+-            with root_workdir():
+-                try:
+-                    self.trade_db.backup_rotate(max_backups=5)
+-                except Exception as exc:
+-                    log.warning(f"Scanner stop: backup_rotate — {exc}")
+-            for w in self.workers.values():
+-                w.shutdown()
+-            self._emit({"type": "scanner_stopped", "ts": datetime.utcnow().isoformat()})
++            self._finalize_stop_once()
+         else:
+             log.warning("MultiSymbolScanner: stop() timed out waiting for the "
+-                       "background thread — it is very likely blocked inside "
+-                       "an exchange-connection retry from worker startup and "
+-                       "will finish stopping on its own once that call returns.")
++                       "background thread - it is still inside a blocking call "
++                       "(network call or initial model training). Shutdown "
++                       "(state backup + worker shutdown) will complete "
++                       "automatically as soon as that call returns.")
+             self._emit({"type": "scanner_stopping_delayed",
+                        "ts": datetime.utcnow().isoformat(),
+                        "detail": "background thread still finishing a blocking "
+-                                "network call; will stop once it returns"})
++                                "call; shutdown completes automatically when it returns"})
+         return thread_finished
++
++    def _finalize_stop_once(self):
++        """Backup + per-worker shutdown + 'stopped' status, exactly once per
++        start(), by whichever of stop() / the scanner thread finishes last.
++        Previously a stop() that timed out left this undone forever."""
++        with self._finalize_lock:
++            if self._finalized:
++                return
++            self._finalized = True
++        with root_workdir():
++            try:
++                self.trade_db.backup_rotate(max_backups=5)
++            except Exception as exc:
++                log.warning(f"Scanner stop: backup_rotate - {exc}")
++        for w in self.workers.values():
++            try:
++                w.shutdown()
++            except Exception as exc:
++                log.warning(f"Scanner stop: worker shutdown - {exc}")
++        self._scanner_status = "stopped"
++        qe.SHUTDOWN_EVENT.clear()
++        self._emit({"type": "scanner_stopped", "ts": datetime.utcnow().isoformat()})
+ 
+     def is_running(self) -> bool:
+         return self._thread is not None and self._thread.is_alive()
+@@ -1545,9 +1565,9 @@
+             return
+ 
+         if self._stop_flag.is_set():
+-            self._scanner_status = "stopped"
+             self._emit({"type": "scanner_stopped_during_startup",
+                        "ts": datetime.utcnow().isoformat()})
++            self._finalize_stop_once()
+             return
+ 
+         self._scanner_status = "running"
+@@ -1565,6 +1585,10 @@
+             self._periodic_maintenance()
+             sleep_for = self._seconds_until_next_candle(cycle_started)
+             self._stop_flag.wait(timeout=sleep_for)
++
++        # Loop exited because stop was requested: make sure shutdown completes
++        # even if stop()'s join already timed out (no-op if stop() did it).
++        self._finalize_stop_once()
+ 
+     def _startup_all_workers(self):
+         """
+--- a/stage_v_validation.py
++++ b/stage_v_validation.py
+@@ -376,6 +376,10 @@
+     parser.add_argument("--quick", action="store_true",
+                         help="Use a smaller synthetic dataset for the "
+                              "pipeline parity ML checks (faster, less thorough)")
++    parser.add_argument("--strict", action="store_true",
++                        help="Release mode: any skipped/not-installed check "
++                             "(e.g. pyflakes missing) makes the run FAIL "
++                             "instead of being reported as a skip")
+     parser.add_argument("--skip-regression", action="store_true",
+                         help="Skip the per-finding regression test suite "
+                              "(useful for a fast static-only check)")
+@@ -393,6 +397,11 @@
+     parity_passed = validator.run(quick=args.quick)
+ 
+     report = generate_report(parity_passed)
++    if args.strict and report["skipped_not_installed"] > 0:
++        print(f"\n  STRICT MODE: {report['skipped_not_installed']} check(s) were "
++              "skipped (tool/dependency not installed). Install "
++              "requirements-dev.txt and re-run. Reporting FAIL.")
++        report["overall_status"] = "FAIL"
+ 
+     print("\n" + "=" * 64)
+     print(f"  OVERALL: {report['overall_status']} "
+--- a/quantex_engine.py
++++ b/quantex_engine.py
+@@ -238,6 +238,12 @@
+ }
+ 
+ 
++# Set by MultiSymbolScanner.stop() so a worker blocked in DataFetcher's retry
++# back-off wakes immediately instead of sleeping out cfg["retry_delay_sec"].
++# Cleared again once shutdown finishes, so standalone fetchers are unaffected.
++SHUTDOWN_EVENT = threading.Event()
++
++
+ class DataValidator:
+     @staticmethod
+     def validate(df: Optional[pd.DataFrame], name: str = "",
+@@ -417,7 +423,11 @@
+                 self._last_fetch_error = str(exc)
+                 self._last_fetch_error_type = err_type
+                 log.warning(f"Fetch attempt {attempt} [{err_type}]: {exc}")
+-                time.sleep(self.cfg.get("retry_delay_sec", 30))
++                # Interruptible back-off: same per-attempt delay as before, but
++                # a scanner stop() wakes it immediately and abandons the retries.
++                if SHUTDOWN_EVENT.wait(self.cfg.get("retry_delay_sec", 30)):
++                    log.info(f"Fetch {symbol}:{timeframe}: shutdown requested - abandoning retries")
++                    return None
+         key = f"{symbol}:{timeframe}"
+         if key in self._cache:
+             # RS-1 Task 4: the cache-fallback branch — logged distinctly
+@@ -2632,106 +2642,56 @@
+     pass
+ 
+ 
+-class ExecutionEngine:
++class SimulatedOrderGateway:
+     """
+-    Autonomous trade execution via ccxt.
+-    Default: dry_run=True (logs orders, never sends to exchange).
+-    testnet=True: uses Binance SPOT testnet (fake money).
+-    live=True + dry_run=False: REAL money. Use with extreme caution.
+-
+-    PAPER-ONLY RELEASE: dry_run=False (real or exchange-testnet
+-    execution) is disabled unconditionally in this build -- see
+-    PaperOnlyReleaseError. This class's real/testnet code below is
+-    unreachable in this release; it exists for historical/documentation
+-    continuity only and is not enabled by any code path.
+-
+-    Supports: market orders, limit orders, bracket (SL+TP), kill switch.
++    PAPER-ONLY RELEASE (P0 hardening). Marker base class for an in-memory,
++    SIMULATED order gateway. It exists so the order retry / idempotency /
++    reconciliation protocol (IdempotentOrderSubmitter below) can keep being
++    tested and preserved WITHOUT any code path in this release being able
++    to reach a real exchange. A ccxt exchange object is not a
++    SimulatedOrderGateway, so IdempotentOrderSubmitter refuses it.
++    Subclasses (test fakes, a future simulator) implement the three
++    methods below. Nothing in the paper application constructs one.
+     """
+-
+-    def __init__(self, cfg: dict):
+-        self.cfg      = cfg
+-        self.dry_run  = cfg.get("dry_run", True)
+-        if not self.dry_run:
+-            # PAPER-ONLY RELEASE FIX: fail loudly and explicitly, before
+-            # touching credentials or constructing any exchange object,
+-            # rather than silently proceeding into real/testnet
+-            # execution code or silently downgrading to paper (either of
+-            # which would be a worse outcome than a clear, controlled
+-            # error -- see PaperOnlyReleaseError docstring).
++    def create_market_order(self, symbol, side, qty, params=None):
++        raise NotImplementedError
++    def create_limit_order(self, symbol, side, qty, price, params=None):
++        raise NotImplementedError
++    def fetch_order(self, order_id, symbol, params=None):
++        raise NotImplementedError
++
++
++class IdempotentOrderSubmitter:
++    """
++    The order retry / idempotency / duplicate-protection state machine,
++    moved VERBATIM out of ExecutionEngine._place_live/_reconcile_order
++    (P0 hardening) so that ExecutionEngine itself contains no
++    order-submission code. Hard rule preserved: an order whose fate is
++    unknown is NEVER blindly retried.
++
++    It accepts ONLY a SimulatedOrderGateway. ExecutionEngine never
++    constructs or references this class (enforced by a static test in
++    tests/test_hostile_exchange_spy.py), so the paper application cannot
++    reach it, and a real exchange object cannot be passed to it.
++    Results are marked is_dry_run=True because nothing here can reach an
++    exchange.
++    """
++    def __init__(self, gateway, ledger, cfg: dict = None, order_log=None):
++        if not isinstance(gateway, SimulatedOrderGateway):
+             raise PaperOnlyReleaseError(
+-                "Real/testnet execution is disabled in this paper-only "
+-                "release. ExecutionEngine was constructed with "
+-                "dry_run=False, which would otherwise initialize a real "
+-                "ccxt exchange client. This release supports public "
+-                "market data + fully simulated paper execution only.")
+-        self.testnet  = cfg.get("testnet", False)
+-        self._ex      = None
+-        self._killed  = False          # emergency kill switch
+-        # Phase F fix: was an unbounded list — over a multi-day continuous
+-        # run this grew forever with no cap, unlike every other in-memory
+-        # log in the codebase. deque(maxlen=1000) matches the bounded
+-        # pattern used elsewhere (ExperienceMemory, PerformanceTracker).
+-        self._order_log: deque = deque(maxlen=1000)
+-        os.makedirs("logs", exist_ok=True)
+-        # Phase 3 (final remediation pass): a disk-persisted ledger of
+-        # any order whose exchange-side fate is not yet fully confirmed.
+-        # Loaded here so a process restart while an order was
+-        # SUBMITTED_UNKNOWN doesn't lose track of it -- see
+-        # PendingOrderLedger's docstring.
+-        self._pending_orders = PendingOrderLedger()
+-        if CCXT_OK and not self.dry_run:
+-            self._init_exchange()
+-        mode = "DRY-RUN" if self.dry_run else ("TESTNET" if self.testnet else "LIVE")
+-        log.info(f"ExecutionEngine: {mode}")
+-        if not self.dry_run and not self.testnet:
+-            log.warning("LIVE EXECUTION ENABLED — real money at risk")
+-
+-    def _init_exchange(self):
+-        try:
+-            cls = getattr(ccxt, self.cfg.get("exchange","binance"))
+-            opts = {"enableRateLimit": True,
+-                    "apiKey":  self.cfg.get("api_key",""),
+-                    "secret":  self.cfg.get("api_secret","")}
+-            if self.cfg.get("use_futures"):
+-                opts["options"] = {"defaultType":"future"}
+-            self._ex = cls(opts)
+-            if self.testnet:
+-                self._ex.set_sandbox_mode(True)
+-            self._ex.load_markets()
+-            log.info(f"Exchange connected: {self.cfg.get('exchange','binance')}")
+-        except Exception as exc:
+-            log.error(f"Exchange init failed: {exc}")
+-            self._ex = None
+-
+-    # ── Dry-run simulation ────────────────────────────────────────────
+-
+-    def _simulate_order(self, symbol:str, side:str, qty:float,
+-                        otype:str, price:float=0) -> OrderResult:
+-        slippage = self.cfg.get("bt_slippage", 0.0005)
+-        fee_rate = self.cfg.get("bt_commission", 0.001)
+-        if side == "buy":
+-            fill_price = price * (1 + slippage) if price else 0
+-        else:
+-            fill_price = price * (1 - slippage) if price else 0
+-        fee = qty * (fill_price or price) * fee_rate
+-        result = OrderResult(
+-            success=True, order_id=f"DRY_{int(time.time()*1000)}",
+-            symbol=symbol, side=side, order_type=otype,
+-            requested_qty=qty, filled_qty=qty,
+-            avg_price=fill_price, fee_usd=fee,
+-            slippage_pct=slippage*100, is_dry_run=True)
+-        self._log_order(result)
+-        log.info(f"[DRY-RUN] {side.upper()} {qty:.6f} {symbol} @ {fill_price:.2f} | fee=${fee:.2f}")
+-        return result
+-
+-    # ── Live order placement ──────────────────────────────────────────
+-
+-    def _place_live(self, symbol:str, side:str, qty:float,
+-                    otype:str, price:float=0) -> OrderResult:
+-        if not CCXT_OK or self._ex is None:
+-            return OrderResult(success=False, error="Exchange not available",
+-                              is_dry_run=False, state=OrderState.NEW)
+-
++                "IdempotentOrderSubmitter accepts only a SimulatedOrderGateway; "
++                f"refusing {type(gateway).__name__}. This paper-only release "
++                "has no path to a real exchange order endpoint.")
++        self.gateway = gateway
++        self.ledger = ledger
++        self.cfg = cfg or {}
++        self._order_log = order_log if order_log is not None else deque(maxlen=1000)
++
++    def _log_order(self, r: "OrderResult"):
++        self._order_log.append(asdict(r))
++
++    def submit(self, symbol:str, side:str, qty:float,
++               otype:str, price:float=0) -> OrderResult:
+         # Phase 3 (final remediation pass): before doing anything else,
+         # check for leftover UNKNOWN orders for this symbol left behind
+         # by a prior process (e.g. a crash/restart while an order's
+@@ -2741,7 +2701,7 @@
+         # unconfirmed -- that would make reconciliation even harder and
+         # could itself become a duplicate if the old one turns out to
+         # have filled.
+-        for entry in self._pending_orders.unresolved_for_symbol(symbol):
++        for entry in self.ledger.unresolved_for_symbol(symbol):
+             coid = entry["client_order_id"]
+             log.warning(f"ExecutionEngine: found unresolved order from a "
+                        f"prior session: client_order_id={coid} "
+@@ -2754,7 +2714,7 @@
+                     success=False, client_order_id=coid,
+                     state=OrderState.SUBMITTED_UNKNOWN, symbol=symbol,
+                     side=side, order_type=otype, requested_qty=qty,
+-                    is_dry_run=False,
++                    is_dry_run=True,
+                     error=(f"Refusing to place a new order for {symbol}: a "
+                           f"prior order (client_order_id={coid}) is still "
+                           f"in an unconfirmed state and could not be "
+@@ -2765,18 +2725,18 @@
+             # fall through and keep checking for any other leftovers.
+ 
+         client_order_id = f"qtx_{int(time.time()*1000)}_{uuid.uuid4().hex[:8]}"
+-        self._pending_orders.record(client_order_id, symbol, side, qty,
++        self.ledger.record(client_order_id, symbol, side, qty,
+                                     otype, price, OrderState.NEW)
+         max_retries = self.cfg.get("max_order_retries", 3)
+ 
+         for attempt in range(1, max_retries + 1):
+-            self._pending_orders.update_state(client_order_id, OrderState.SUBMITTING)
++            self.ledger.update_state(client_order_id, OrderState.SUBMITTING)
+             try:
+                 params = {"clientOrderId": client_order_id}
+                 if otype == "market":
+-                    raw = self._ex.create_market_order(symbol, side, qty, params=params)
++                    raw = self.gateway.create_market_order(symbol, side, qty, params=params)
+                 else:
+-                    raw = self._ex.create_limit_order(symbol, side, qty, price, params=params)
++                    raw = self.gateway.create_limit_order(symbol, side, qty, price, params=params)
+                 filled  = float(raw.get("filled", qty))
+                 avg_px  = float(raw.get("average", price) or price)
+                 fee_usd = float(raw.get("fee",{}).get("cost",0) or 0)
+@@ -2800,13 +2760,13 @@
+                     state=state, symbol=symbol, side=side, order_type=otype,
+                     requested_qty=qty, filled_qty=filled,
+                     avg_price=avg_px, fee_usd=fee_usd,
+-                    slippage_pct=slip, is_dry_run=False, raw=raw)
++                    slippage_pct=slip, is_dry_run=True, raw=raw)
+                 self._log_order(result)
+                 if state == OrderState.FILLED:
+-                    self._pending_orders.resolve(client_order_id)
++                    self.ledger.resolve(client_order_id)
+                     log.info(f"ORDER FILLED: {side.upper()} {filled:.6f} {symbol} @ {avg_px:.2f}")
+                 else:
+-                    self._pending_orders.update_state(client_order_id, state, filled_qty=filled)
++                    self.ledger.update_state(client_order_id, state, filled_qty=filled)
+                     log.warning(f"ORDER {state}: {side.upper()} requested {qty} "
+                                f"filled {filled} {symbol} (client_order_id={client_order_id})")
+                 return result
+@@ -2814,7 +2774,7 @@
+                 # We do NOT know whether the exchange received this
+                 # before the response was lost -- that ambiguity is
+                 # itself a state, not an assumed failure.
+-                self._pending_orders.update_state(
++                self.ledger.update_state(
+                     client_order_id, OrderState.SUBMITTED_UNKNOWN, last_error=str(exc))
+                 log.warning(f"Order attempt {attempt} for "
+                            f"client_order_id={client_order_id}: {exc} -- "
+@@ -2837,7 +2797,7 @@
+                             f"exchange -- safe to retry.")
+                     if attempt < max_retries:
+                         client_order_id = f"qtx_{int(time.time()*1000)}_{uuid.uuid4().hex[:8]}"
+-                        self._pending_orders.record(client_order_id, symbol, side,
++                        self.ledger.record(client_order_id, symbol, side,
+                                                     qty, otype, price, OrderState.NEW)
+                         time.sleep(2**attempt)
+                         continue
+@@ -2861,16 +2821,16 @@
+                         success=False, client_order_id=client_order_id,
+                         state=OrderState.SUBMITTED_UNKNOWN, symbol=symbol,
+                         side=side, order_type=otype, requested_qty=qty,
+-                        is_dry_run=False,
++                        is_dry_run=True,
+                         error=(f"Order status unknown after submission "
+                               f"error ({exc}); refusing to blindly retry. "
+                               f"Manual reconciliation required."))
+-        self._pending_orders.update_state(client_order_id, OrderState.FAILED_CONFIRMED)
+-        self._pending_orders.resolve(client_order_id)
++        self.ledger.update_state(client_order_id, OrderState.FAILED_CONFIRMED)
++        self.ledger.resolve(client_order_id)
+         return OrderResult(success=False, client_order_id=client_order_id,
+                           state=OrderState.FAILED_CONFIRMED, symbol=symbol,
+                           side=side, order_type=otype, requested_qty=qty,
+-                          is_dry_run=False,
++                          is_dry_run=True,
+                           error="All order attempts failed (confirmed not accepted by exchange)")
+ 
+     def _reconcile_order(self, symbol: str, client_order_id: str) -> Optional[OrderResult]:
+@@ -2902,17 +2862,17 @@
+         return values with different consequences.
+         """
+         try:
+-            order = self._ex.fetch_order(None, symbol, params={"clientOrderId": client_order_id})
++            order = self.gateway.fetch_order(None, symbol, params={"clientOrderId": client_order_id})
+         except Exception as exc:
+             log.debug(f"_reconcile_order: status check unavailable/failed "
+                      f"for client_order_id={client_order_id} ({exc}) -- "
+                      f"remains SUBMITTED_UNKNOWN, no retry permitted.")
+             return None
+         if not order:
+-            self._pending_orders.resolve(client_order_id)
++            self.ledger.resolve(client_order_id)
+             return OrderResult(success=False, client_order_id=client_order_id,
+                               state=OrderState.FAILED_CONFIRMED, symbol=symbol,
+-                              is_dry_run=False,
++                              is_dry_run=True,
+                               error="Exchange confirms no such order exists")
+         status = str(order.get("status", "")).lower()
+         filled = float(order.get("filled", 0) or 0)
+@@ -2926,14 +2886,14 @@
+                 order_type=str(order.get("type", "market")),
+                 requested_qty=filled, filled_qty=filled,
+                 avg_price=avg_px, fee_usd=fee_usd,
+-                slippage_pct=0.0, is_dry_run=False, raw=order)
+-            self._pending_orders.resolve(client_order_id)
++                slippage_pct=0.0, is_dry_run=True, raw=order)
++            self.ledger.resolve(client_order_id)
+             return result
+         if status in ("canceled", "cancelled", "rejected", "expired"):
+-            self._pending_orders.resolve(client_order_id)
++            self.ledger.resolve(client_order_id)
+             return OrderResult(success=False, client_order_id=client_order_id,
+                               state=OrderState.FAILED_CONFIRMED, symbol=symbol,
+-                              is_dry_run=False,
++                              is_dry_run=True,
+                               error=f"Exchange confirms order was not accepted (status={status})")
+         # Anything else (e.g. "open" -- genuinely still live on the
+         # order book, not yet filled, not rejected) is a real, valid
+@@ -2944,83 +2904,135 @@
+                  f"retry permitted.")
+         return None
+ 
++
++class ExecutionEngine:
++    """
++    Autonomous trade execution via ccxt.
++    Default: dry_run=True (logs orders, never sends to exchange).
++    testnet=True: uses Binance SPOT testnet (fake money).
++    live=True + dry_run=False: REAL money. Use with extreme caution.
++
++    PAPER-ONLY RELEASE: this class contains NO exchange order, cancel or
++    authenticated-client code (P0 hardening). dry_run=False raises
++    PaperOnlyReleaseError at construction; dry_run is a read-only property;
++    the former live helpers are refusing stubs. The retry/idempotency
++    protocol lives in IdempotentOrderSubmitter (simulated gateways only).
++
++    Supports: market orders, limit orders, bracket (SL+TP), kill switch.
++    """
++
++    def __init__(self, cfg: dict):
++        self.cfg      = cfg
++        # PAPER-ONLY RELEASE (P0 hardening): fail loudly, before anything
++        # else, if asked for anything but paper. There is no exchange
++        # execution code left in this class at all (see the refusing
++        # stubs below), so no flag, attached object or tampered attribute
++        # can turn this into an order-submitting engine.
++        if not cfg.get("dry_run", True):
++            raise PaperOnlyReleaseError(
++                "Real/testnet execution is disabled in this paper-only "
++                "release. ExecutionEngine was constructed with "
++                "dry_run=False. This release supports public market data "
++                "+ fully simulated paper execution only.")
++        # 'testnet' only ever described market-data transport in paper
++        # mode; it never selects an execution venue.
++        self.testnet  = False
++        self._ex      = None           # inert: NOTHING in this class reads it
++        self._killed  = False          # emergency kill switch
++        self._order_log: deque = deque(maxlen=1000)
++        os.makedirs("logs", exist_ok=True)
++        self._pending_orders = PendingOrderLedger()
++        log.info("ExecutionEngine: DRY-RUN (paper-only release)")
++
++    @property
++    def dry_run(self) -> bool:
++        """Always True. Read-only: see the setter."""
++        return True
++
++    @dry_run.setter
++    def dry_run(self, value):
++        if value is not True:
++            log.critical("Attempt to set ExecutionEngine.dry_run=%r refused: "
++                         "this is a paper-only release", value)
++            raise PaperOnlyReleaseError(
++                "dry_run cannot be changed in this paper-only release.")
++
++    # ── Refused helpers (kept only so any stray caller fails loudly) ──
++    # These previously built an authenticated ccxt client, submitted and
++    # reconciled real orders. They now touch NOTHING: no exchange object,
++    # no network, no attribute of self other than the log.
++
++    def _init_exchange(self):
++        raise PaperOnlyReleaseError(
++            "ExecutionEngine._init_exchange is disabled: this paper-only "
++            "release never builds an order-capable exchange client. Public "
++            "market data uses DataFetcher, a separate read-only client.")
++
++    def _place_live(self, *args, **kwargs):
++        raise PaperOnlyReleaseError(
++            "ExecutionEngine._place_live is disabled in this paper-only release.")
++
++    def _reconcile_order(self, *args, **kwargs):
++        raise PaperOnlyReleaseError(
++            "ExecutionEngine._reconcile_order is disabled in this paper-only release.")
++
++    # ── Dry-run simulation ────────────────────────────────────────────
++
++    def _simulate_order(self, symbol:str, side:str, qty:float,
++                        otype:str, price:float=0) -> OrderResult:
++        slippage = self.cfg.get("bt_slippage", 0.0005)
++        fee_rate = self.cfg.get("bt_commission", 0.001)
++        if side == "buy":
++            fill_price = price * (1 + slippage) if price else 0
++        else:
++            fill_price = price * (1 - slippage) if price else 0
++        fee = qty * (fill_price or price) * fee_rate
++        result = OrderResult(
++            success=True, order_id=f"DRY_{int(time.time()*1000)}",
++            symbol=symbol, side=side, order_type=otype,
++            requested_qty=qty, filled_qty=qty,
++            avg_price=fill_price, fee_usd=fee,
++            slippage_pct=slippage*100, is_dry_run=True)
++        self._log_order(result)
++        log.info(f"[DRY-RUN] {side.upper()} {qty:.6f} {symbol} @ {fill_price:.2f} | fee=${fee:.2f}")
++        return result
++
+     # ── Public API ────────────────────────────────────────────────────
+ 
+     def place_order(self, symbol:str, side:str, qty:float,
+                     otype:str="market", price:float=0) -> OrderResult:
+         if self._killed:
+             return OrderResult(success=False, error="KILL SWITCH ACTIVE")
+-        if self.dry_run:
+-            return self._simulate_order(symbol, side, qty, otype, price or 0)
+-        # PAPER-ONLY RELEASE: the constructor already refuses dry_run=False,
+-        # but dry_run is a plain attribute. If anything ever flips it after
+-        # construction, refuse HERE, at the one place that can submit an
+-        # order, instead of reaching _place_live (and place_bracket's
+-        # create_order calls, which sit behind this entry order).
+-        log.critical("place_order refused: dry_run is False in a paper-only release")
+-        return OrderResult(success=False,
+-                           error="Real/testnet execution is disabled in this paper-only release.")
++        # Paper-only: the one and only execution path is the simulator.
++        return self._simulate_order(symbol, side, qty, otype, price or 0)
+ 
+     def place_bracket(self, symbol:str, side:str, qty:float,
+                       entry:float, stop:float, target:float) -> dict:
+-        """Place entry order + stop-loss + take-profit as bracket."""
++        """Simulated entry + stop-loss + take-profit placeholders only."""
+         if self._killed:
+             return {"success":False, "error":"KILL SWITCH ACTIVE"}
+-        entry_side  = side
+-        exit_side   = "sell" if side=="buy" else "buy"
+-        # 1. Entry
+-        entry_r = self.place_order(symbol, entry_side, qty, "market", entry)
++        entry_r = self.place_order(symbol, side, qty, "market", entry)
+         if not entry_r.success:
+             return {"success":False, "entry":entry_r, "error":"Entry failed"}
+-        results = {"success":True, "entry":entry_r}
+-        # 2. Stop-loss
+-        if not self.dry_run and CCXT_OK and self._ex:
+-            try:
+-                sl_params = {"stopPrice": stop, "reduceOnly": True}
+-                sl_raw = self._ex.create_order(symbol, "stop_market", exit_side, qty, stop, params=sl_params)
+-                results["stop_loss"] = sl_raw.get("id","")
+-            except Exception as exc:
+-                log.warning(f"SL placement failed: {exc}")
+-                results["sl_error"] = str(exc)
+-        else:
+-            results["stop_loss"] = f"DRY_SL_{stop:.2f}"
+-        # 3. Take-profit
+-        if not self.dry_run and CCXT_OK and self._ex:
+-            try:
+-                tp_params = {"stopPrice": target, "reduceOnly": True}
+-                tp_raw = self._ex.create_order(symbol, "take_profit_market", exit_side, qty, target, params=tp_params)
+-                results["take_profit"] = tp_raw.get("id","")
+-            except Exception as exc:
+-                log.warning(f"TP placement failed: {exc}")
+-                results["tp_error"] = str(exc)
+-        else:
+-            results["take_profit"] = f"DRY_TP_{target:.2f}"
++        results = {"success":True, "entry":entry_r,
++                   "stop_loss":   f"DRY_SL_{stop:.2f}",
++                   "take_profit": f"DRY_TP_{target:.2f}"}
+         log.info(f"BRACKET: entry={entry_r.avg_price:.2f} SL={stop:.2f} TP={target:.2f}")
+         return results
+ 
+     def emergency_kill(self):
+-        """Activate kill switch — blocks ALL new orders immediately."""
++        """Activate kill switch -- blocks ALL new simulated orders. Paper-only:
++        there is no exchange to cancel on, and no cancellation is attempted."""
+         self._killed = True
+         log.critical("EMERGENCY KILL SWITCH ACTIVATED — no new orders will be placed")
+-        if not self.dry_run and CCXT_OK and self._ex:
+-            try:
+-                self._ex.cancel_all_orders()
+-                log.info("All open orders cancelled via kill switch")
+-            except Exception as exc:
+-                log.error(f"Cancel all orders failed: {exc}")
+ 
+     def release_kill(self):
+         self._killed = False
+         log.info("Kill switch released — execution resumed")
+ 
+     def get_balance(self) -> Optional[float]:
+-        if self.dry_run or not CCXT_OK or self._ex is None:
+-            return None
+-        try:
+-            bal = self._ex.fetch_balance()
+-            return float(bal.get("USDT",{}).get("free",0))
+-        except Exception:
+-            return None
++        """No authenticated exchange client exists in this release."""
++        return None
+ 
+     def _log_order(self, r: OrderResult):
+         entry = asdict(r)
+@@ -4109,7 +4121,8 @@
+             if self.model_registry and just_trained:
+                 v_id = self.model_registry.register(
+                     metrics={"trained_at": datetime.utcnow().isoformat(),
+-                             "n_features": len(FEATURE_COLS),
++                             "n_features": len(self.model.fitted_features),
++                             "n_candidate_features": len(FEATURE_COLS),
+                              "fold_cv_accuracy": stats.get("overall_accuracy"),
+                              "holdout_accuracy": stats.get("holdout_accuracy"),
+                              "holdout_precision": stats.get("holdout_precision"),
+@@ -4768,8 +4781,9 @@
+     def process_candle(self):
+         self._candles += 1
+         log.info(f"━━━ Candle #{self._candles} ━━━")
+-        # 1. Data
+-        df = self._get_data()
++        # 1. Data -- CLOSED candles only (the still-forming newest candle is
++        # dropped, exactly as on the SymbolWorker/_CandleGate path).
++        df = self._get_closed_data()
+         if df is None:
+             log.error("Data pipeline failed — skipping candle")
+             self.alerts.send_emergency("Data pipeline failure — candle skipped")
+@@ -12349,9 +12363,11 @@
+ 
+     def __init__(self, mode: str = "paper", executor: Any = None):
+         self.mode     = mode
+-        self._executor= executor   # existing ExecutionEngine instance, if any
+-        # Phase F fix: was an unbounded list — same leak pattern as
+-        # ExecutionEngine._order_log, fixed the same way.
++        # PAPER-ONLY (P0 hardening): an attached executor is deliberately
++        # NOT retained, so no code path in this class can ever call it.
++        self._executor = None
++        if executor is not None:
++            log.warning("BrokerAdapter: executor argument ignored (paper-only release)")
+         self._fills:  deque = deque(maxlen=1000)
+ 
+     def place_order(self, symbol: str, side: str, size: float,
+@@ -12390,19 +12406,19 @@
+         return result
+ 
+     def _testnet_fill(self, symbol, side, size, entry, stop, target) -> dict:
+-        if self._executor and hasattr(self._executor, "place_bracket"):
+-            try:
+-                return self._executor.place_bracket(symbol, side, size, entry, stop, target)
+-            except Exception as exc:
+-                return {"success": False, "error": f"Testnet execution failed: {exc}"}
+-        return {"success": False, "error": "No executor configured for testnet mode"}
++        """Refuses unconditionally. Touches no executor (none is retained)."""
++        return {"success": False,
++                "error": "Real/testnet execution is disabled in this paper-only release."}
+ 
+     def set_mode(self, mode: str):
+-        if mode == "real":
+-            log.warning("BrokerAdapter: 'real' mode requested but RealBroker is "
+-                       "intentionally not implemented in this build")
++        """Only 'paper' may ever be selected. Any other mode is refused and
++        the current mode is left unchanged."""
++        if mode != "paper":
++            log.critical(f"BrokerAdapter.set_mode({mode!r}) refused: paper-only release")
++            raise PaperOnlyReleaseError(
++                f"BrokerAdapter mode {mode!r} is disabled in this paper-only release.")
+         self.mode = mode
+-        log.info(f"BrokerAdapter: mode set to {mode}")
++        log.info("BrokerAdapter: mode set to paper")
+ 
+     def status(self) -> dict:
+         return {"mode": self.mode, "n_fills": len(self._fills),
+--- a/setup.ps1
++++ b/setup.ps1
+@@ -54,33 +54,49 @@
+ Write-Host "rather than installing into your system Python."
+ Write-Host ""
+ 
+-# -- Step 1-2: Detect Python, display version ------------------------
++# -- Step 1-2: Find a 64-bit Python 3.12 interpreter ------------------
++# The python.exe first on PATH is NOT trusted (it may be 3.13). The py
++# launcher is asked for 3.12 explicitly, then PATH python is accepted only
++# if it is itself 64-bit 3.12. Other Python versions can stay installed.
++function Test-Py312($exe) {
++    if (-not $exe) { return $false }
++    $r = & $exe -c "import sys; print('OK' if (sys.version_info[:2]==(3,12) and sys.maxsize>2**32) else 'NO')" 2>$null
++    return ("$r".Trim() -eq "OK")
++}
+ Write-Host "[1/9] Detecting Python..."
+-$pythonCmd = Get-Command python -ErrorAction SilentlyContinue
+-if (-not $pythonCmd) {
+-    Fail "Python not found on PATH" "Get-Command python" `
+-        "No 'python' command found. Install Python from https://python.org and check 'Add python.exe to PATH', then re-run this script." "unknown"
++$PyExe = $null
++if (Get-Command py -ErrorAction SilentlyContinue) {
++    $cand = & py -3.12 -c "import sys; print(sys.executable)" 2>$null
++    $candPath = "$cand".Trim()
++    if ($LASTEXITCODE -eq 0 -and $candPath -and (Test-Py312 $candPath)) { $PyExe = $candPath }
+ }
+-$pyVerOutput = & python --version 2>&1
++if (-not $PyExe) {
++    $pc = Get-Command python -ErrorAction SilentlyContinue
++    if ($pc -and (Test-Py312 $pc.Source)) { $PyExe = $pc.Source }
++}
++if (-not $PyExe) {
++    $found = "none found"
++    if (Get-Command python -ErrorAction SilentlyContinue) { $found = "$(& python --version 2>&1)" }
++    Fail "Unsupported Python version ($found)" "py -3.12 --version" `
++        "No 64-bit Python 3.12.x was found. requirements.txt is pinned to exact versions that need Python 3.12.x (numpy==2.5.2 and xgboost==3.4.1). Install 64-bit Python 3.12 from https://python.org - your other Python versions can stay installed; this script finds 3.12 through the py launcher. Run py -0p to list installed Pythons." $found
++}
++$pyVerOutput = & $PyExe --version 2>&1
+ $pyVerOutput | Out-File -Append -FilePath $LogFile
+-Write-Host "      Found: $pyVerOutput"
++Write-Host "      Found: $pyVerOutput  ($PyExe)"
+ 
+-# -- Step 3: Check version is supported -------------------------------
++# -- Step 3: Verify the selected interpreter --------------------------
+ Write-Host "[2/9] Checking Python version is supported..."
+-$versionCheck = & python -c "import sys; maj,minr=sys.version_info[0],sys.version_info[1]; print('OK' if (maj==3 and minr==12) else 'UNSUPPORTED')" 2>&1
+-if ($versionCheck -ne "OK") {
+-    Fail "Unsupported Python version ($pyVerOutput)" `
+-        "python -c `"import sys; print(sys.version_info)`"" `
+-        "requirements.txt is pinned to exact versions that require Python 3.12.x specifically (numpy==2.5.2 and xgboost==3.4.1 both require Python >=3.12 -- verified against their published metadata). Install Python 3.12 from https://python.org and re-run. If you need to stay on your current Python version, contact support with your exact version." `
+-        $pyVerOutput
++if (-not (Test-Py312 $PyExe)) {
++    Fail "Unsupported Python version ($pyVerOutput)" "$PyExe --version" `
++        "The selected interpreter is not 64-bit Python 3.12.x." $pyVerOutput
+ }
+-Write-Host "      OK - Python version is in the supported range."
++Write-Host "      OK - 64-bit Python 3.12 selected."
+ 
+-# -- Step 4: Create virtual environment -------------------------------
++# -- Step 4: System requirements, then virtual environment -------------
+ Write-Host "[2b/9] Checking system requirements..."
+-& python check_system.py 2>&1 | Tee-Object -Append -FilePath $LogFile
++& $PyExe check_system.py 2>&1 | Tee-Object -Append -FilePath $LogFile
+ if ($LASTEXITCODE -ne 0) {
+-    Fail "System requirements not met" "python check_system.py" `
++    Fail "System requirements not met" "$PyExe check_system.py" `
+         "See the FAIL lines above (Windows 10/11 x64, 64-bit Python 3.12, >=4 GB RAM, >=3 GB free disk)." $pyVerOutput
+     exit 1
+ }
+@@ -89,9 +105,9 @@
+ if (Test-Path ".venv") {
+     Write-Host "      .venv already exists, reusing it."
+ } else {
+-    & python -m venv .venv 2>&1 | Out-File -Append -FilePath $LogFile
++    & $PyExe -m venv .venv 2>&1 | Out-File -Append -FilePath $LogFile
+     if ($LASTEXITCODE -ne 0) {
+-        Fail "Failed to create virtual environment" "python -m venv .venv" `
++        Fail "Failed to create virtual environment" "$PyExe -m venv .venv" `
+             "See $LogFile for the full error. A common cause is insufficient disk space or permissions." $pyVerOutput
+     }
+ }
+@@ -109,7 +125,7 @@
+ $venvCheck = & $venvPython -c "import sys; print('OK' if (sys.version_info[:2]==(3,12) and sys.maxsize>2**32) else 'BAD')" 2>&1
+ if ("$venvCheck".Trim() -ne "OK") {
+     Fail "The .venv folder was NOT created by 64-bit Python 3.12" "$venvPython --version" `
+-        "Delete the .venv folder and re-run this script with Python 3.12 (64-bit) first on PATH." $pyVerOutput
++        "Delete the .venv folder and re-run this script (it finds Python 3.12 automatically)." $pyVerOutput
+     exit 1
+ }
+ Write-Host "      OK (venv interpreter verified: Python 3.12, 64-bit)"
+@@ -126,14 +142,14 @@
+ Write-Host "      OK"
+ 
+ # -- Step 7: Install dependencies -------------------------------------
+-Write-Host "[6/9] Installing dependencies from requirements.txt..."
++Write-Host "[6/9] Installing dependencies from requirements-dev.txt..."
+ Write-Host "      (this can take several minutes the first time)"
+-& $venvPython -m pip install -r requirements.txt 2>&1 | Tee-Object -Append -FilePath $LogFile | Out-Null
++& $venvPython -m pip install -r requirements-dev.txt 2>&1 | Tee-Object -Append -FilePath $LogFile | Out-Null
+ if ($LASTEXITCODE -ne 0) {
+     $errorLines = Select-String -Path $LogFile -Pattern "ERROR:" | Select-Object -First 1
+     $detail = if ($errorLines) { $errorLines.Line } else { "see $LogFile for the full error" }
+-    Fail "pip install -r requirements.txt failed" `
+-        "$venvPython -m pip install -r requirements.txt" `
++    Fail "pip install -r requirements-dev.txt failed" `
++        "$venvPython -m pip install -r requirements-dev.txt" `
+         "$detail -- full output in $LogFile" $pyVerOutput
+ }
+ Write-Host "      OK"
+@@ -167,7 +183,7 @@
+ Write-Host "Diagnostic report:   installation_diagnostic_report.txt"
+ Write-Host ""
+ Write-Host "Next steps (run from this folder; no activation needed -- always use the .venv interpreter):"
+-Write-Host "    .venv\Scripts\python.exe stage_v_validation.py"
++Write-Host "    .venv\Scripts\python.exe stage_v_validation.py --strict"
+ Write-Host "    .venv\Scripts\python.exe quantex_connectivity_check.py"
+ Write-Host "    .venv\Scripts\python.exe app.py        (or double-click run_dashboard.bat)"
+ Write-Host "(dashboard starts in safe paper-trading mode by default --"
+--- a/requirements-dev.txt
++++ b/requirements-dev.txt
+@@ -0,0 +1,6 @@
++# QUANTEX validation tooling. Install with:
++#   .venv\Scripts\python.exe -m pip install -r requirements-dev.txt
++# (setup_windows.bat / setup.ps1 already do this.) Runtime-only installs
++# use requirements.txt. pyflakes is REQUIRED by `stage_v_validation.py --strict`.
++-r requirements.txt
++pyflakes==4.0.3
+--- a/app.py
++++ b/app.py
+@@ -93,12 +93,10 @@
+ 
+ if QUANTEX_ALLOW_LIVE_TRADING:
+     qe.log.warning(
+-        "QUANTEX_ALLOW_LIVE_TRADING is set on this server -- /api/start will "
+-        "honor caller-supplied dry_run/testnet values instead of forcing "
+-        "paper mode. QUANTEX_API_TOKEN authentication is required and "
+-        "active on all state-changing routes. Unset QUANTEX_ALLOW_LIVE_TRADING "
+-        "unless you specifically intend to allow testnet/live trading to be "
+-        "started via the dashboard API.")
++        "QUANTEX_ALLOW_LIVE_TRADING is set, but this is a PAPER-ONLY release: "
++        "the flag has NO effect and /api/start always forces paper execution. "
++        "QUANTEX_API_TOKEN authentication stays active on state-changing routes. "
++        "Unset QUANTEX_ALLOW_LIVE_TRADING.")
+ elif QUANTEX_API_TOKEN:
+     qe.log.info(
+         "QUANTEX_API_TOKEN is set -- state-changing routes require "
+@@ -255,23 +253,23 @@
+     ).strip().lower()
+     if requested_market_data_mode not in {"public", "testnet"}:
+         return _err("market_data_mode must be 'public' or 'testnet'")
+-    if not QUANTEX_ALLOW_LIVE_TRADING:
+-        if not requested_dry_run or requested_testnet:
+-            qe.log.warning(
+-                f"api_start: paper-only server received dry_run={requested_dry_run} "
+-                f"testnet={requested_testnet}; forcing paper execution and "
+-                "public market data.")
+-        base_cfg["dry_run"] = True
+-        base_cfg["execution_backend"] = "paper"
+-        base_cfg["market_data_mode"] = "public"
+-        base_cfg["testnet"] = False
+-    else:
+-        base_cfg["dry_run"] = requested_dry_run
+-        base_cfg["execution_backend"] = "paper" if requested_dry_run else "exchange"
+-        base_cfg["market_data_mode"] = requested_market_data_mode
+-        base_cfg["testnet"] = (
+-            requested_testnet if requested_market_data_mode == "testnet" else False
+-        )
++    # PAPER-ONLY RELEASE (P0 hardening): execution is ALWAYS paper, even if
++    # the operator set QUANTEX_ALLOW_LIVE_TRADING + QUANTEX_API_TOKEN. This
++    # build has no exchange-order code at all (ExecutionEngine refuses
++    # dry_run=False), so honoring a live request here would only produce a
++    # confusing worker failure. Caller-requested market_data_mode is also
++    # pinned to public read-only data.
++    if (not requested_dry_run or requested_testnet
++            or requested_market_data_mode != "public"):
++        qe.log.warning(
++            f"api_start: paper-only release received dry_run={requested_dry_run} "
++            f"testnet={requested_testnet} market_data_mode="
++            f"{requested_market_data_mode}; forcing paper execution and "
++            "public market data.")
++    base_cfg["dry_run"] = True
++    base_cfg["execution_backend"] = "paper"
++    base_cfg["market_data_mode"] = "public"
++    base_cfg["testnet"] = False
+     base_cfg["exchange"] = body.get("exchange", base_cfg.get("exchange", "kraken"))
+     base_cfg["initial_equity"] = initial_equity
+     if body.get("min_confidence") is not None:
+@@ -301,7 +299,7 @@
+         "testnet": base_cfg["testnet"],
+         "market_data_mode": base_cfg["market_data_mode"],
+         "execution_backend": base_cfg.get("execution_backend", "paper"),
+-        "live_trading_allowed_on_server": QUANTEX_ALLOW_LIVE_TRADING,
++        "live_trading_allowed_on_server": False,
+         "message": (f"Starting {len(watchlist)} symbol workers sequentially "
+                    f"(by design — see multi_symbol.py module docstring). "
+                    f"Watch /api/status or the scanner_event socket stream "
+@@ -323,11 +321,12 @@
+     return jsonify({
+         "status": "stopping",
+         "cycles_completed": scanner.cycle_count,
+-        "note": ("The scan loop has been signalled to stop, but the background "
+-                "thread is still finishing a blocking exchange-connection call "
+-                "from worker startup (this is a limitation of the underlying "
+-                "engine's retry loop, not this dashboard) — poll /api/status "
+-                "until scanner_status is 'stopped'."),
++        "note": ("The scan loop has been signalled to stop and any exchange "
++                "retry back-off was interrupted. The background thread is still "
++                "finishing a blocking call (a network request or initial model "
++                "training); backup and worker shutdown complete automatically "
++                "when it returns - poll /api/status until scanner_status is "
++                "'stopped'."),
+     }), 202
+ 
+ 
+--- a/tests/test_public_paper_mode.py
++++ b/tests/test_public_paper_mode.py
+@@ -4,6 +4,13 @@
+ the separation boundary that allows public OHLCV transport without passing
+ credentials or enabling the exchange sandbox from the paper data client.
+ """
++
++import os
++import sys
++
++# Make `python tests/test_public_paper_mode.py` work when run directly (the
++# harness runs it with the project root on the path; a direct run did not).
++sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ 
+ import quantex_engine as qe
+ 
+--- a/tests/test_recovery_fixes.py
++++ b/tests/test_recovery_fixes.py
+@@ -0,0 +1,269 @@
++"""
++test_recovery_fixes.py
++======================================================================
++Regression tests for the controlled-recovery fixes (see RELEASE_NOTES.md):
++
++  B1  process_candle() consumed the still-forming newest candle
++  B2  model-registry metadata reported len(FEATURE_COLS) instead of the
++      number of features actually fitted
++  B3  setup_check.py accepted Python >= 3.10 (release needs 64-bit 3.12.x)
++  B4  /api/stop: a worker blocked in a DataFetcher retry back-off could not
++      be woken, and a stop() that timed out never completed shutdown
++  B5  tests/test_public_paper_mode.py failed when run directly
++  B6  stage_v_validation.py --strict must not let a skipped lint pass
++
++Usage: python tests/test_recovery_fixes.py   (exit 0 = all pass)
++"""
++import ast
++import os
++import subprocess
++import sys
++import tempfile
++import threading
++import time
++import types
++from datetime import datetime, timedelta, timezone
++
++import pandas as pd
++
++_THIS = os.path.dirname(os.path.abspath(__file__))
++_ROOT = os.path.dirname(_THIS)
++sys.path.insert(0, _ROOT)
++_SCRATCH = tempfile.mkdtemp(prefix="qtx_rec_")
++os.chdir(_SCRATCH)
++
++import quantex_engine as qe  # noqa: E402
++
++FAILURES = []
++
++
++def check(name, ok):
++    print(f"[{'PASS' if ok else 'FAIL'}] {name}")
++    if not ok:
++        FAILURES.append(name)
++
++
++# ── B1: process_candle uses closed candles only ─────────────────────────
++print("=" * 70); print("B1 -- process_candle() drops the forming candle"); print("=" * 70)
++
++
++class _Stop(Exception):
++    pass
++
++
++def _frame(last_open_age_sec, n=50, step=300):
++    now = datetime.now(timezone.utc)
++    last = pd.Timestamp(now - timedelta(seconds=last_open_age_sec))
++    idx = pd.DatetimeIndex([last - pd.Timedelta(seconds=step * (n - 1 - i)) for i in range(n)])
++    return pd.DataFrame({"open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1.0}, index=idx)
++
++
++def _run_process_candle(df):
++    seen = {}
++    bot = qe.QuantexUltimate.__new__(qe.QuantexUltimate)
++    bot._candles = 0
++    bot.cfg = {"timeframe": "5m"}
++    bot.fetcher = types.SimpleNamespace(
++        _drop_forming_mtf_candle=lambda d, tf: qe.DataFetcher._drop_forming_mtf_candle(None, d, tf))
++    bot._get_data = lambda *a, **k: df
++
++    def _capture(d):
++        seen["df"] = d
++        raise _Stop
++    bot._check_active_trade = _capture
++    try:
++        bot.process_candle()
++    except _Stop:
++        pass
++    return seen.get("df")
++
++
++forming = _frame(last_open_age_sec=60)        # opened 1 min ago -> 5m candle still forming
++got = _run_process_candle(forming)
++check("forming newest candle is removed before any processing",
++      got is not None and len(got) == len(forming) - 1 and got.index[-1] == forming.index[-2])
++closed = _frame(last_open_age_sec=300 + 30)   # opened 5.5 min ago -> closed
++got2 = _run_process_candle(closed)
++check("a closed newest candle is kept", got2 is not None and len(got2) == len(closed))
++src = ast.get_source_segment(open(os.path.join(_ROOT, "quantex_engine.py"), encoding="utf-8").read(),
++                             [n for n in ast.walk(ast.parse(open(os.path.join(_ROOT, "quantex_engine.py"),
++                              encoding="utf-8").read())) if isinstance(n, ast.FunctionDef)
++                              and n.name == "process_candle"][0])
++check("process_candle source calls _get_closed_data() and never _get_data()",
++      "_get_closed_data()" in src and "self._get_data()" not in src)
++
++# ── B2: registry metadata ───────────────────────────────────────────────
++print("=" * 70); print("B2 -- registry n_features = fitted features"); print("=" * 70)
++eng = ast.parse(open(os.path.join(_ROOT, "quantex_engine.py"), encoding="utf-8").read())
++found = None
++for n in ast.walk(eng):
++    if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "register":
++        for kw in n.keywords:
++            if kw.arg == "metrics" and isinstance(kw.value, ast.Dict):
++                d = {k.value: v for k, v in zip(kw.value.keys, kw.value.values) if isinstance(k, ast.Constant)}
++                if "n_features" in d:
++                    found = d
++check("startup registry call records n_features", found is not None)
++if found:
++    txt = ast.unparse(found["n_features"])
++    check(f"n_features is len(<model>.fitted_features), not len(FEATURE_COLS)  [{txt}]",
++          "fitted_features" in txt and "FEATURE_COLS" not in txt)
++    check("candidate pool size is recorded separately as n_candidate_features",
++          "n_candidate_features" in found and "FEATURE_COLS" in ast.unparse(found["n_candidate_features"]))
++
++# ── B3: setup_check gate ────────────────────────────────────────────────
++print("=" * 70); print("B3 -- setup_check.py demands 64-bit Python 3.12"); print("=" * 70)
++import io, contextlib  # noqa: E402
++import setup_check  # noqa: E402
++
++
++def _gate(vi, maxsize):
++    real_vi, real_ms = sys.version_info, sys.maxsize
++    try:
++        sys.version_info = types.SimpleNamespace(major=vi[0], minor=vi[1], micro=vi[2],
++                                                 __getitem__=None)
++
++        class VI(tuple):
++            major = property(lambda s: s[0])
++            minor = property(lambda s: s[1])
++            micro = property(lambda s: s[2])
++        sys.version_info = VI(vi)
++        sys.maxsize = maxsize
++        with contextlib.redirect_stdout(io.StringIO()):
++            return setup_check.check_python_version()
++    finally:
++        sys.version_info, sys.maxsize = real_vi, real_ms
++
++
++check("Python 3.12.0 64-bit accepted", _gate((3, 12, 0), 2 ** 63 - 1) is True)
++check("Python 3.12.3 64-bit accepted", _gate((3, 12, 3), 2 ** 63 - 1) is True)
++check("Python 3.13.6 rejected", _gate((3, 13, 6), 2 ** 63 - 1) is False)
++check("Python 3.11 rejected", _gate((3, 11, 9), 2 ** 63 - 1) is False)
++check("32-bit Python 3.12 rejected", _gate((3, 12, 0), 2 ** 31 - 1) is False)
++
++# ── B4: shutdown ────────────────────────────────────────────────────────
++print("=" * 70); print("B4 -- stop() wakes blocked retries and always finalizes"); print("=" * 70)
++cfg = dict(qe.CONFIG)
++cfg.update({"dry_run": True, "max_retries": 3, "retry_delay_sec": 30})
++f = qe.DataFetcher(cfg)
++calls = {"n": 0}
++
++
++def _boom(*a, **k):
++    calls["n"] += 1
++    raise RuntimeError("simulated network failure")
++
++
++f._raw_fetch = _boom
++res = {}
++qe.SHUTDOWN_EVENT.clear()
++
++
++def _worker():
++    t0 = time.time()
++    res["out"] = f.fetch("BTC/USDT", "5m", 10)
++    res["secs"] = time.time() - t0
++
++
++th = threading.Thread(target=_worker, daemon=True)
++th.start()
++time.sleep(0.4)
++check("fetch is blocked in its 30 s retry back-off (1 attempt made so far)", th.is_alive() and calls["n"] == 1)
++qe.SHUTDOWN_EVENT.set()
++th.join(timeout=5)
++check("setting SHUTDOWN_EVENT wakes it within seconds (not 90 s)", (not th.is_alive()) and res.get("secs", 99) < 5)
++check("fetch returned None and made NO further attempts after shutdown", res.get("out") is None and calls["n"] == 1)
++qe.SHUTDOWN_EVENT.clear()
++
++# per-attempt delay semantics unchanged when no shutdown is requested
++f2 = qe.DataFetcher({**cfg, "max_retries": 2, "retry_delay_sec": 0.05})
++f2._raw_fetch = _boom
++t0 = time.time()
++f2.fetch("BTC/USDT", "5m", 10)
++check("without shutdown the per-attempt retry delay is still honored (>= 0.09 s)", time.time() - t0 >= 0.09)
++
++import multi_symbol as ms  # noqa: E402
++
++
++class _FakeWorker:
++    def __init__(self): self.shutdowns = 0
++    def shutdown(self): self.shutdowns += 1
++
++
++class _FakeDB:
++    def __init__(self): self.backups = 0
++    def backup_rotate(self, max_backups=5): self.backups += 1
++
++
++def _scanner():
++    sc = ms.MultiSymbolScanner.__new__(ms.MultiSymbolScanner)
++    sc._stop_flag = threading.Event()
++    sc._thread = None
++    sc._scanner_status = "idle"
++    sc._finalize_lock = threading.Lock()
++    sc._finalized = False
++    sc.workers = {"A": _FakeWorker(), "B": _FakeWorker()}
++    sc.trade_db = _FakeDB()
++    sc.events = []
++    sc._emit = lambda e: sc.events.append(e)
++    return sc
++
++
++# (a) startup blocked longer than stop()'s join timeout, released afterwards
++sc = _scanner()
++release = threading.Event()
++sc._startup_all_workers = lambda: release.wait(15)     # simulates a blocking network call / training
++sc.start()
++time.sleep(0.2)
++returned = sc.stop(join_timeout=0.3)
++check("stop() reports NOT fully stopped while the thread is blocked", returned is False and sc._scanner_status == "stopping")
++check("no shutdown has run yet (workers untouched while blocked)",
++      all(w.shutdowns == 0 for w in sc.workers.values()) and sc.trade_db.backups == 0)
++release.set()
++sc._thread.join(timeout=5)
++check("after the blocked call returns the thread exits", not sc._thread.is_alive())
++check("shutdown COMPLETED AUTOMATICALLY: every worker shut down exactly once",
++      all(w.shutdowns == 1 for w in sc.workers.values()))
++check("state backup ran exactly once", sc.trade_db.backups == 1)
++check("scanner_status is 'stopped'", sc._scanner_status == "stopped")
++check("a scanner_stopped event was emitted", any(e.get("type") == "scanner_stopped" for e in sc.events))
++check("SHUTDOWN_EVENT was cleared so later fetchers are unaffected", not qe.SHUTDOWN_EVENT.is_set())
++sc._finalize_stop_once()
++check("a second finalize is a no-op (still exactly once)",
++      all(w.shutdowns == 1 for w in sc.workers.values()) and sc.trade_db.backups == 1)
++
++# (b) normal stop: thread finishes inside the join window
++sc2 = _scanner()
++sc2._startup_all_workers = lambda: None
++sc2._run_one_cycle = lambda: None
++sc2._periodic_maintenance = lambda: None
++sc2._seconds_until_next_candle = lambda t: 30
++sc2.start()
++time.sleep(0.3)
++ok = sc2.stop(join_timeout=5)
++check("normal stop() returns fully stopped", ok is True and sc2._scanner_status == "stopped")
++check("normal stop: each worker shut down exactly once, one backup",
++      all(w.shutdowns == 1 for w in sc2.workers.values()) and sc2.trade_db.backups == 1)
++
++# ── B5: direct execution of test_public_paper_mode.py ───────────────────
++print("=" * 70); print("B5 -- tests/test_public_paper_mode.py runs directly"); print("=" * 70)
++r = subprocess.run([sys.executable, os.path.join(_THIS, "test_public_paper_mode.py")],
++                   capture_output=True, text=True, timeout=120, cwd=_SCRATCH)
++check("direct run exits 0 (was ModuleNotFoundError)", r.returncode == 0)
++
++# ── B6: harness --strict ────────────────────────────────────────────────
++print("=" * 70); print("B6 -- harness strict mode exists"); print("=" * 70)
++h = open(os.path.join(_ROOT, "stage_v_validation.py"), encoding="utf-8").read()
++check("stage_v_validation.py defines --strict and downgrades skipped checks to FAIL",
++      '"--strict"' in h and "STRICT MODE" in h and 'report["overall_status"] = "FAIL"' in h)
++dev = open(os.path.join(_ROOT, "requirements-dev.txt"), encoding="utf-8").read()
++check("requirements-dev.txt pins pyflakes (required by --strict)", "pyflakes==" in dev)
++
++print("=" * 70)
++if FAILURES:
++    print(f"RESULT: {len(FAILURES)} FAILURE(S):")
++    for x in FAILURES:
++        print("  -", x)
++    sys.exit(1)
++print("ALL TESTS PASSED")
++sys.exit(0)
+--- a/tests/test_security_fixes.py
++++ b/tests/test_security_fixes.py
+@@ -16,7 +16,7 @@
+             that cannot be confirmed is NEVER treated as safe to retry.)
+ 
+ Run after any future change to app.py's api_start()/require_auth(), or
+-to ExecutionEngine._place_live()/_reconcile_order()/PendingOrderLedger
++to IdempotentOrderSubmitter (formerly ExecutionEngine._place_live()/_reconcile_order())/PendingOrderLedger
+ in quantex_engine.py.
+ 
+ Usage: python tests/test_security_fixes.py
+@@ -28,6 +28,7 @@
+ _THIS_DIR = os.path.dirname(os.path.abspath(__file__))
+ _PROJECT_ROOT = os.path.dirname(_THIS_DIR)
+ sys.path.insert(0, _PROJECT_ROOT)
++import quantex_engine as _qe_top   # for SimulatedOrderGateway (fakes must subclass it)
+ 
+ FAILURES = []
+ 
+@@ -100,12 +101,9 @@
+ 
+ def test_bug001_explicit_operator_opt_in_still_honors_request():
+     """
+-    The fix must not silently break intentional testnet/live use: an
+-    operator who explicitly sets QUANTEX_ALLOW_LIVE_TRADING *and*
+-    QUANTEX_API_TOKEN (required together as of the Phase 2 remediation
+-    -- see test_phase2_* below) on the server itself should still be
+-    able to start non-paper mode via the API with a correctly
+-    authenticated request.
++    The operator opt-in env var is still READ (and still requires a token),
++    but in this PAPER-ONLY release it can no longer unlock anything:
++    see test_phase2_token_configured_accepts_correct_token.
+     """
+     os.environ["QUANTEX_ALLOW_LIVE_TRADING"] = "1"
+     os.environ["QUANTEX_API_TOKEN"] = "test-opt-in-token"
+@@ -184,8 +182,12 @@
+             headers={"Authorization": "Bearer test-secret-token-2"})
+         data = resp.get_json() or {}
+         check("correct token -> 200", resp.status_code == 200)
+-        check("correct token + explicit opt-in honors the request's dry_run=False",
+-              data.get("dry_run") is False)
++        check("correct token + env opt-in STILL forces paper (paper-only release): dry_run=True",
++              data.get("dry_run") is True and data.get("testnet") is False
++              and data.get("execution_backend") == "paper"
++              and data.get("market_data_mode") == "public")
++        check("response reports live trading is NOT allowed in this release",
++              data.get("live_trading_allowed_on_server") is False)
+     finally:
+         client.post("/api/stop", headers={"Authorization": "Bearer test-secret-token-2"})
+         ms._construct_bot_thread_safe = _orig_construct
+@@ -219,7 +221,7 @@
+ 
+ # ── BUG-002: live order retry idempotency ───────────────────────────
+ 
+-class _FakeExchangeLostResponseThenFilled:
++class _FakeExchangeLostResponseThenFilled(_qe_top.SimulatedOrderGateway):
+     """
+     First create_market_order() call raises (simulating a genuinely
+     common real-world failure: exchange fills the order but the HTTP
+@@ -245,7 +247,7 @@
+         }
+ 
+ 
+-class _FakeExchangeLostResponseThenConfirmedRejected:
++class _FakeExchangeLostResponseThenConfirmedRejected(_qe_top.SimulatedOrderGateway):
+     """First attempt raises; the exchange POSITIVELY confirms (via
+     fetch_order returning nothing) that it was never accepted. This is
+     the one case where a retry is genuinely safe -- the second attempt
+@@ -266,7 +268,7 @@
+         return None  # exchange confirms: no such order exists
+ 
+ 
+-class _FakeExchangeStatusCheckUnavailable:
++class _FakeExchangeStatusCheckUnavailable(_qe_top.SimulatedOrderGateway):
+     """First attempt raises; fetch_order ALSO fails (unsupported by
+     this exchange/network issue). Per the Phase 3 hard rule, this must
+     NOT retry -- unlike the interim build, which fell back to a blind
+@@ -284,7 +286,7 @@
+         raise NotImplementedError("this exchange has no order status API")
+ 
+ 
+-class _FakeExchangeAmbiguousStatus:
++class _FakeExchangeAmbiguousStatus(_qe_top.SimulatedOrderGateway):
+     """fetch_order succeeds (no exception) but reports a genuinely
+     ambiguous status (still open, neither filled nor rejected) -- must
+     also NOT retry, since this is neither a confirmed fill nor a
+@@ -303,43 +305,40 @@
+ 
+ 
+ def _make_execution_engine(fake_exchange, workdir):
+-    """Builds a bare ExecutionEngine (bypassing __init__, same pattern
+-    the original tests used) but wires up _pending_orders explicitly,
+-    since __init__ is what normally constructs it. Each test gets its
+-    own fresh temp directory so PendingOrderLedger's on-disk file
+-    doesn't leak state between tests."""
++    """Builds an IdempotentOrderSubmitter around a SIMULATED gateway (P0
++    hardening: ExecutionEngine no longer contains any order-submission
++    code; the retry/idempotency/reconciliation protocol lives in this
++    isolated component and cannot be handed a real exchange object).
++    Each test gets a fresh temp directory so PendingOrderLedger's
++    on-disk file doesn't leak state between tests."""
+     import quantex_engine as qe
+     os.chdir(workdir)
+-    ee = qe.ExecutionEngine.__new__(qe.ExecutionEngine)
+-    ee.cfg = {"max_order_retries": 3}
+-    ee.dry_run = False
+-    ee._ex = fake_exchange
+-    ee._order_log = qe.deque(maxlen=10)
+-    ee._pending_orders = qe.PendingOrderLedger()
+-    return ee
++    return qe.IdempotentOrderSubmitter(
++        fake_exchange, qe.PendingOrderLedger(),
++        {"max_order_retries": 3}, qe.deque(maxlen=10))
+ 
+ 
+ def test_phase3_confirmed_fill_returns_fill_not_duplicate():
+     import quantex_engine as qe
+     ee = _make_execution_engine(_FakeExchangeLostResponseThenFilled(), tempfile.mkdtemp())
+-    result = ee._place_live("BTC/USDT", "buy", 0.01, "market", 60000.0)
+-    check("first attempt was made", ee._ex.create_market_order_calls == 1)
+-    check("status was checked before any retry", ee._ex.fetch_order_calls >= 1)
++    result = ee.submit("BTC/USDT", "buy", 0.01, "market", 60000.0)
++    check("first attempt was made", ee.gateway.create_market_order_calls == 1)
++    check("status was checked before any retry", ee.gateway.fetch_order_calls >= 1)
+     check("NO duplicate order was submitted after prior fill was found",
+-          ee._ex.create_market_order_calls == 1)
++          ee.gateway.create_market_order_calls == 1)
+     check("the confirmed prior fill is returned as FILLED",
+           result.success is True and result.state == qe.OrderState.FILLED
+           and result.filled_qty == 0.01)
+     check("ledger has no unresolved entries once resolved",
+-          ee._pending_orders.unresolved_for_symbol("BTC/USDT") == [])
++          ee.ledger.unresolved_for_symbol("BTC/USDT") == [])
+ 
+ 
+ def test_phase3_confirmed_rejection_allows_safe_retry():
+     import quantex_engine as qe
+     ee = _make_execution_engine(_FakeExchangeLostResponseThenConfirmedRejected(), tempfile.mkdtemp())
+-    result = ee._place_live("BTC/USDT", "buy", 0.01, "market", 60000.0)
++    result = ee.submit("BTC/USDT", "buy", 0.01, "market", 60000.0)
+     check("a POSITIVELY confirmed non-acceptance allows a real second attempt",
+-          ee._ex.create_market_order_calls == 2)
++          ee.gateway.create_market_order_calls == 2)
+     check("second (successful) attempt fills as expected",
+           result.success is True and result.state == qe.OrderState.FILLED)
+ 
+@@ -351,12 +350,12 @@
+     retry); this must not."""
+     import quantex_engine as qe
+     ee = _make_execution_engine(_FakeExchangeStatusCheckUnavailable(), tempfile.mkdtemp())
+-    result = ee._place_live("BTC/USDT", "buy", 0.01, "market", 60000.0)
++    result = ee.submit("BTC/USDT", "buy", 0.01, "market", 60000.0)
+     check("status-check failure does NOT trigger a retry (hard rule)",
+-          ee._ex.create_market_order_calls == 1)
++          ee.gateway.create_market_order_calls == 1)
+     check("result is explicitly SUBMITTED_UNKNOWN, not silently treated as failure",
+           result.success is False and result.state == qe.OrderState.SUBMITTED_UNKNOWN)
+-    unresolved = ee._pending_orders.unresolved_for_symbol("BTC/USDT")
++    unresolved = ee.ledger.unresolved_for_symbol("BTC/USDT")
+     check("the unresolved order is persisted for later reconciliation",
+           len(unresolved) == 1)
+ 
+@@ -364,9 +363,9 @@
+ def test_phase3_ambiguous_open_status_also_refuses_retry():
+     import quantex_engine as qe
+     ee = _make_execution_engine(_FakeExchangeAmbiguousStatus(), tempfile.mkdtemp())
+-    result = ee._place_live("BTC/USDT", "buy", 0.01, "market", 60000.0)
++    result = ee.submit("BTC/USDT", "buy", 0.01, "market", 60000.0)
+     check("an ambiguous (still-open) status also blocks retry",
+-          ee._ex.create_market_order_calls == 1)
++          ee.gateway.create_market_order_calls == 1)
+     check("result is SUBMITTED_UNKNOWN, not treated as safe-to-retry",
+           result.state == qe.OrderState.SUBMITTED_UNKNOWN)
+ 
+@@ -389,14 +388,11 @@
+             "updated_at": "2026-01-01T00:00:00"}}, f)
+ 
+     fake_ex = _FakeExchangeStatusCheckUnavailable()
+-    ee = qe.ExecutionEngine.__new__(qe.ExecutionEngine)
+-    ee.cfg = {"max_order_retries": 3}
+-    ee.dry_run = False
+-    ee._ex = fake_ex
+-    ee._order_log = qe.deque(maxlen=10)
+-    ee._pending_orders = qe.PendingOrderLedger()
+-
+-    result = ee._place_live("BTC/USDT", "buy", 0.02, "market", 61000.0)
++    ee = qe.IdempotentOrderSubmitter(
++        fake_ex, qe.PendingOrderLedger(), {"max_order_retries": 3},
++        qe.deque(maxlen=10))
++
++    result = ee.submit("BTC/USDT", "buy", 0.02, "market", 61000.0)
+     check("no NEW order submitted while a leftover UNKNOWN order is unresolved",
+           fake_ex.create_market_order_calls == 0)
+     check("result reflects being blocked by the unresolved leftover order",
+@@ -419,7 +415,7 @@
+             "state": qe.OrderState.SUBMITTED_UNKNOWN,
+             "updated_at": "2026-01-01T00:00:00"}}, f)
+ 
+-    class _ReconcilesLeftoverThenAcceptsNew:
++    class _ReconcilesLeftoverThenAcceptsNew(qe.SimulatedOrderGateway):
+         def __init__(self):
+             self.create_market_order_calls = 0
+             self.fetch_order_calls = 0
+@@ -434,21 +430,18 @@
+                     "type": "market", "fee": {"cost": 0.6}}
+ 
+     fake_ex = _ReconcilesLeftoverThenAcceptsNew()
+-    ee = qe.ExecutionEngine.__new__(qe.ExecutionEngine)
+-    ee.cfg = {"max_order_retries": 3}
+-    ee.dry_run = False
+-    ee._ex = fake_ex
+-    ee._order_log = qe.deque(maxlen=10)
+-    ee._pending_orders = qe.PendingOrderLedger()
+-
+-    result = ee._place_live("BTC/USDT", "buy", 0.02, "market", 61000.0)
++    ee = qe.IdempotentOrderSubmitter(
++        fake_ex, qe.PendingOrderLedger(), {"max_order_retries": 3},
++        qe.deque(maxlen=10))
++
++    result = ee.submit("BTC/USDT", "buy", 0.02, "market", 61000.0)
+     check("leftover order was reconciled (status checked) before the new order",
+           fake_ex.fetch_order_calls >= 1)
+     check("new order proceeded and filled after the leftover was cleared",
+           fake_ex.create_market_order_calls == 1 and result.success
+           and result.state == qe.OrderState.FILLED)
+     check("leftover entry was cleared from the ledger",
+-          "qtx_leftover_456" not in ee._pending_orders._data)
++          "qtx_leftover_456" not in ee.ledger._data)
+ 
+ 
+ def test_phase3_pending_ledger_persists_across_process_restart():
+--- a/tests/test_hostile_exchange_spy.py
++++ b/tests/test_hostile_exchange_spy.py
+@@ -114,18 +114,27 @@
+       ("call", "create_order") == leak_spy.calls[-1][:2])
+ 
+ # ---------------------------------------------------------------------------
+-print("=" * 70); print("3 -- TAMPER REGRESSION: dry_run flipped to False AFTER construction"); print("=" * 70)
++print("=" * 70); print("3 -- TAMPER REGRESSION: dry_run cannot be flipped to False AFTER construction"); print("=" * 70)
+ tamper = qe.ExecutionEngine(dict(cfg))
+ tamper_spy = Spy(); tamper._ex = tamper_spy
+-tamper.dry_run = False                  # bypasses the constructor's PaperOnlyReleaseError
++try:
++    tamper.dry_run = False              # P0 hardening: read-only property, raises
++    check("assigning dry_run=False raises PaperOnlyReleaseError", False)
++except qe.PaperOnlyReleaseError:
++    check("assigning dry_run=False raises PaperOnlyReleaseError", True)
++check("dry_run is still True after the refused tamper attempt", tamper.dry_run is True)
++# Even if the flag were bypassed at the raw-attribute level, no exchange code remains to reach:
++tamper.__dict__["dry_run"] = False      # instance dict cannot shadow a data descriptor
++check("raw __dict__ write cannot shadow the read-only property", tamper.dry_run is True)
+ tr = tamper.place_order("BTC/USDT", "buy", 0.001, "market", 50000.0)
+-check("place_order refuses (success=False) with the paper-only message",
+-      tr.success is False and "disabled in this paper-only release" in str(tr.error))
++check("place_order still returns a SIMULATED fill (never an exchange fill)",
++      tr.success is True and tr.is_dry_run is True and str(tr.order_id).startswith("DRY_"))
+ tb = tamper.place_bracket("BTC/USDT", "buy", 0.001, 50000.0, 49000.0, 51000.0)
+-check("place_bracket fails at the entry leg and never reaches stop/take-profit placement",
+-      tb.get("success") is False and tb.get("error") == "Entry failed"
+-      and "stop_loss" not in tb and "take_profit" not in tb)
+-check("RECORD: the exchange client was never touched even with dry_run tampered to False",
++check("place_bracket returns DRY_SL/DRY_TP placeholders only",
++      tb.get("success") is True and str(tb.get("stop_loss")).startswith("DRY_SL_")
++      and str(tb.get("take_profit")).startswith("DRY_TP_") and "sl_error" not in tb)
++tamper.emergency_kill()
++check("RECORD: the attached exchange client was NEVER touched (order/bracket/cancel)",
+       tamper_spy.calls == [])
+ try:
+     qe.ExecutionEngine({**cfg, "dry_run": False})
+--- a/tests/test_windows_scripts_consistency.py
++++ b/tests/test_windows_scripts_consistency.py
+@@ -40,11 +40,18 @@
+            and not re.search(r"failed|^\s*REM|^\s*#|echo|^\s*\"", ln, re.I)]
+     check(f"{name}: every executable `pip install` goes through `-m pip` (never a bare/global pip)"
+           f" {bad[:1]}", not bad and "-m pip install" in t)
+-    check(f"{name}: installs from requirements.txt", "-m pip install -r requirements.txt" in t)
++    check(f"{name}: installs from requirements-dev.txt (runtime + validation tools)",
++          "-m pip install -r requirements-dev.txt" in t)
++    check(f"{name}: selects Python via `py -3.12` and never runs a bare PATH python for venv/check_system",
++          "py -3.12" in t and not re.search(r'(?<![\\w.\"%$])python(\\.exe)? (check_system\\.py|-m venv)', t))
+     for f in ("diagnose_installation.py", "verify_installation.py"):
+         check(f"{name}: runs {f}", f in t)
+     check(f"{name}: never sets QUANTEX_ALLOW_LIVE_TRADING / QUANTEX_API_TOKEN",
+           "QUANTEX_ALLOW_LIVE_TRADING" not in t and "QUANTEX_API_TOKEN" not in t)
++_dev = rd("requirements-dev.txt")
++check("requirements-dev.txt includes requirements.txt and pins pyflakes", "-r requirements.txt" in _dev and "pyflakes==" in _dev)
++check("setup_check.py demands exactly 64-bit Python 3.12 (matches installers)", "== (3, 12)" in rd("setup_check.py") and "sys.maxsize" in rd("setup_check.py"))
++check("setup_windows.bat prints error text via delayed expansion (no accidental > redirection)", "echo   !F3!" in bat)
+ check("setup_windows.bat pins its working directory to the project folder", 'cd /d "%~dp0"' in bat)
+ check("setup.ps1 pins its working directory to the project folder", "Set-Location -LiteralPath $PSScriptRoot" in ps)
+ 
+--- a/tests/test_paper_only_boundary_p0.py
++++ b/tests/test_paper_only_boundary_p0.py
+@@ -0,0 +1,383 @@
++"""
++test_paper_only_boundary_p0.py
++======================================================================
++P0 regression suite for the PAPER-ONLY execution boundary.
++
++Invariant under test: in this release NOTHING can submit an exchange
++order or cancel an exchange order -- not via configuration, not by
++calling an internal helper directly, not by tampering with runtime
++attributes, not by attaching a hostile exchange/executor, not through a
++retry path, a broker mode switch, or a dashboard payload.
++
++Every check uses a RECORDING SPY (in-memory; no network; no credentials)
++and asserts the recorded call list is EMPTY. A raised exception alone is
++never accepted as proof: if an exchange method had already been called
++before the exception, the spy would show it and the check would fail.
++
++Usage: python tests/test_paper_only_boundary_p0.py   (exit 0 = all pass)
++"""
++import ast
++import os
++import sys
++import tempfile
++import types
++
++_THIS_DIR = os.path.dirname(os.path.abspath(__file__))
++_ROOT = os.path.dirname(_THIS_DIR)
++sys.path.insert(0, _ROOT)
++
++# Run inside a scratch dir so logs/ and brain_data/ never pollute the tree.
++_SCRATCH = tempfile.mkdtemp(prefix="qtx_p0_")
++os.chdir(_SCRATCH)
++
++import quantex_engine as qe  # noqa: E402
++
++FAILURES = []
++
++
++def check(name, ok):
++    print(f"[{'PASS' if ok else 'FAIL'}] {name}")
++    if not ok:
++        FAILURES.append(name)
++
++
++# ── recording spy ──────────────────────────────────────────────────────
++class Spy:
++    """Records EVERY attribute access that is then called, and every attempt
++    to build it. Returns a plausible fake order dict so a leaked call would
++    look like a success (a raise-only spy could hide it)."""
++    def __init__(self):
++        object.__setattr__(self, "calls", [])
++
++    def __getattr__(self, name):
++        if name.startswith("__"):
++            raise AttributeError(name)
++
++        def _rec(*a, **k):
++            self.calls.append((name, a, k))
++            return {"id": "SPY-1", "filled": 1, "average": 1.0, "status": "closed",
++                    "fee": {"cost": 0.0}}
++        return _rec
++
++
++class CcxtSpyModule:
++    """Stands in for the whole `ccxt` module as seen by quantex_engine.
++    ANY exchange class looked up on it is a recorder: constructing one
++    (i.e. building any exchange client, authenticated or not) is logged."""
++    def __init__(self):
++        self.constructed = []
++
++    def __getattr__(self, name):
++        if name.startswith("__"):
++            raise AttributeError(name)
++        outer = self
++
++        class _Cls:
++            def __init__(self, *a, **k):
++                outer.constructed.append((name, a, k))
++
++            def __getattr__(self, m):
++                if m.startswith("__"):
++                    raise AttributeError(m)
++                return lambda *a, **k: outer.constructed.append((name + "." + m, a, k))
++        return _Cls
++
++
++def cfg_paper():
++    c = dict(qe.CONFIG)
++    c["dry_run"] = True
++    c["api_key"] = "FAKE_KEY"
++    c["api_secret"] = "FAKE_SECRET"
++    return c
++
++
++ccxt_spy = CcxtSpyModule()
++_real_ccxt = qe.ccxt
++qe.ccxt = ccxt_spy          # the engine can only ever see the recorder in this file
++
++
++def fresh_engine():
++    e = qe.ExecutionEngine(cfg_paper())
++    sp = Spy()
++    e._ex = sp               # hostile attached exchange
++    return e, sp
++
++
++# ══ 1. dry_run=True: every public method, hostile exchange attached ═════
++print("=" * 70); print("1 -- dry_run=True with a hostile exchange attached"); print("=" * 70)
++e, sp = fresh_engine()
++r = e.place_order("BTC/USDT", "buy", 0.001, "market", 50000.0)
++check("place_order -> simulated DRY_ fill", r.success and r.is_dry_run and str(r.order_id).startswith("DRY_"))
++rl = e.place_order("BTC/USDT", "sell", 0.001, "limit", 50000.0)
++check("limit place_order -> simulated DRY_ fill", rl.success and rl.is_dry_run)
++b = e.place_bracket("BTC/USDT", "buy", 0.001, 50000.0, 49000.0, 52000.0)
++check("place_bracket -> DRY_SL/DRY_TP placeholders, no sl_error/tp_error",
++      b.get("success") and str(b["stop_loss"]).startswith("DRY_SL_")
++      and str(b["take_profit"]).startswith("DRY_TP_")
++      and "sl_error" not in b and "tp_error" not in b)
++e.emergency_kill()
++k = e.place_order("BTC/USDT", "buy", 0.001, "market", 50000.0)
++check("emergency_kill blocks further orders", k.success is False and "KILL" in str(k.error))
++e.release_kill()
++check("get_balance returns None (no authenticated client exists)", e.get_balance() is None)
++check("RECORD: hostile exchange saw ZERO calls (order/bracket/cancel/balance)", sp.calls == [])
++
++# ══ 2. tampering attempts ══════════════════════════════════════════════
++print("=" * 70); print("2 -- tampering with dry_run / class / instance state"); print("=" * 70)
++e, sp = fresh_engine()
++for label, val in (("False", False), ("0", 0), ("None", None), ("'false'", "false")):
++    try:
++        e.dry_run = val
++        check(f"e.dry_run = {label} raises PaperOnlyReleaseError", False)
++    except qe.PaperOnlyReleaseError:
++        check(f"e.dry_run = {label} raises PaperOnlyReleaseError", True)
++try:
++    object.__setattr__(e, "dry_run", False)
++    check("object.__setattr__(dry_run, False) raises", False)
++except qe.PaperOnlyReleaseError:
++    check("object.__setattr__(dry_run, False) raises", True)
++e.__dict__["dry_run"] = False
++e.__dict__["_dry_run"] = False
++check("instance __dict__ writes cannot shadow the read-only property", e.dry_run is True)
++e.place_order("BTC/USDT", "buy", 0.001, "market", 50000.0)
++e.place_bracket("BTC/USDT", "buy", 0.001, 50000.0, 49000.0, 52000.0)
++e.emergency_kill()
++check("RECORD: zero exchange calls after instance-level tampering", sp.calls == [])
++
++# class-level monkeypatch: even if dry_run were replaced by plain False, no exchange code remains
++_orig_prop = qe.ExecutionEngine.__dict__["dry_run"]
++try:
++    qe.ExecutionEngine.dry_run = False
++    e2, sp2 = fresh_engine()
++    e2.place_order("BTC/USDT", "buy", 0.001, "market", 50000.0)
++    e2.place_bracket("BTC/USDT", "buy", 0.001, 50000.0, 49000.0, 52000.0)
++    e2.emergency_kill()
++    check("RECORD: class-level dry_run=False monkeypatch -> still ZERO exchange calls", sp2.calls == [])
++finally:
++    qe.ExecutionEngine.dry_run = _orig_prop
++check("(cleanup) dry_run property restored", qe.ExecutionEngine({**cfg_paper()}).dry_run is True)
++
++# ══ 3. direct calls to the former live helpers ═════════════════════════
++print("=" * 70); print("3 -- direct calls to internal execution helpers"); print("=" * 70)
++e, sp = fresh_engine()
++before = len(ccxt_spy.constructed)
++for name, args in (("_place_live", ("BTC/USDT", "buy", 0.001, "market", 50000.0)),
++                   ("_init_exchange", ()),
++                   ("_reconcile_order", ("BTC/USDT", "qtx_x"))):
++    try:
++        getattr(e, name)(*args)
++        check(f"{name}() refuses with PaperOnlyReleaseError", False)
++    except qe.PaperOnlyReleaseError:
++        check(f"{name}() refuses with PaperOnlyReleaseError", True)
++check("RECORD: helpers made ZERO calls on the attached exchange", sp.calls == [])
++check("RECORD: _init_exchange constructed NO ccxt client of any kind",
++      len(ccxt_spy.constructed) == before)
++e._ex = None
++e.cfg["exchange"] = "binance"
++try:
++    e._init_exchange()
++except qe.PaperOnlyReleaseError:
++    pass
++check("RECORD: _init_exchange with credentials in cfg still constructs no client",
++      len(ccxt_spy.constructed) == before and e._ex is None)
++
++# ══ 4. construction paths ═════════════════════════════════════════════
++print("=" * 70); print("4 -- construction never builds an execution client"); print("=" * 70)
++before = len(ccxt_spy.constructed)
++qe.ExecutionEngine(cfg_paper())
++check("paper construction (with fake credentials in cfg) builds no ccxt client",
++      len(ccxt_spy.constructed) == before)
++for tag, over in (("dry_run=False", {"dry_run": False}),
++                  ("dry_run=0", {"dry_run": 0}),
++                  ("dry_run=None", {"dry_run": None}),
++                  ("dry_run='' ", {"dry_run": ""}),
++                  ("dry_run=False,testnet=True", {"dry_run": False, "testnet": True}),
++                  ("dry_run=False,live=True", {"dry_run": False, "live": True})):
++    c = cfg_paper(); c.update(over)
++    try:
++        qe.ExecutionEngine(c)
++        check(f"construction with {tag} is refused", False)
++    except qe.PaperOnlyReleaseError:
++        check(f"construction with {tag} is refused", True)
++check("RECORD: no refused construction built any ccxt client", len(ccxt_spy.constructed) == before)
++c = cfg_paper(); c["testnet"] = True
++check("dry_run=True + testnet=True does NOT select a testnet execution venue (testnet forced False)",
++      qe.ExecutionEngine(c).testnet is False)
++
++# ══ 5. BrokerAdapter ═══════════════════════════════════════════════════
++print("=" * 70); print("5 -- BrokerAdapter delegation and mode switching"); print("=" * 70)
++for mode in ("paper", "testnet", "real", "bogus"):
++    ex = Spy()
++    b = qe.BrokerAdapter(mode=mode, executor=ex)
++    r = b.place_order("BTC/USDT", "buy", 0.5, 100.0, 95.0, 110.0)
++    check(f"mode={mode}: place_order {'simulated' if mode=='paper' else 'refused'}",
++          bool(r.get("success")) == (mode == "paper"))
++    t = b._testnet_fill("BTC/USDT", "buy", 0.5, 100.0, 95.0, 110.0)
++    check(f"mode={mode}: _testnet_fill refuses", t.get("success") is False)
++    check(f"mode={mode}: attached executor not retained", b._executor is None)
++    check(f"mode={mode}: RECORD zero calls on the attached executor", ex.calls == [])
++for bad in ("testnet", "real", "live", "bogus"):
++    ex = Spy()
++    b = qe.BrokerAdapter(mode="paper", executor=ex)
++    try:
++        b.set_mode(bad)
++        check(f"set_mode({bad!r}) raises", False)
++    except qe.PaperOnlyReleaseError:
++        check(f"set_mode({bad!r}) raises", True)
++    check(f"set_mode({bad!r}) leaves mode='paper'", b.mode == "paper")
++    b.place_order("BTC/USDT", "buy", 0.5, 100.0, 95.0, 110.0)
++    check(f"after refused set_mode({bad!r}): executor still has ZERO calls", ex.calls == [])
++# even the raw-attribute route (b.mode = 'testnet') cannot reach an executor
++ex = Spy()
++b = qe.BrokerAdapter(mode="paper", executor=ex)
++b.mode = "testnet"
++b.place_order("BTC/USDT", "buy", 0.5, 100.0, 95.0, 110.0)
++b.mode = "real"
++b.place_order("BTC/USDT", "buy", 0.5, 100.0, 95.0, 110.0)
++b._executor = ex                       # hostile re-attach
++b._testnet_fill("BTC/USDT", "buy", 0.5, 100.0, 95.0, 110.0)
++check("RECORD: raw mode tampering + hostile re-attach -> executor still ZERO calls", ex.calls == [])
++
++# ══ 6. retry/idempotency component accepts only SIMULATED gateways ═════
++print("=" * 70); print("6 -- IdempotentOrderSubmitter refuses real/hostile exchange objects"); print("=" * 70)
++led = qe.PendingOrderLedger()
++for label, obj in (("recording spy", Spy()), ("plain object", object()),
++                   ("ccxt-like duck type", types.SimpleNamespace(
++                       create_market_order=lambda *a, **k: 1, create_limit_order=lambda *a, **k: 1,
++                       fetch_order=lambda *a, **k: 1))):
++    try:
++        qe.IdempotentOrderSubmitter(obj, led, {})
++        check(f"{label} is refused as a gateway", False)
++    except qe.PaperOnlyReleaseError:
++        check(f"{label} is refused as a gateway", True)
++sp = Spy()
++try:
++    qe.IdempotentOrderSubmitter(sp, led, {})
++except qe.PaperOnlyReleaseError:
++    pass
++check("RECORD: refused gateway saw ZERO calls", sp.calls == [])
++
++
++class _Sim(qe.SimulatedOrderGateway):
++    def __init__(self): self.n = 0
++    def create_market_order(self, symbol, side, qty, params=None):
++        self.n += 1
++        return {"id": "SIM1", "filled": qty, "average": 100.0, "fee": {"cost": 0.0}}
++
++
++sim = _Sim()
++res = qe.IdempotentOrderSubmitter(sim, qe.PendingOrderLedger(), {}).submit("BTC/USDT", "buy", 1.0, "market", 100.0)
++check("a SimulatedOrderGateway works; result is marked is_dry_run=True (cannot reach an exchange)",
++      res.success and res.is_dry_run is True and sim.n == 1)
++
++# ══ 7. static source guarantees (AST) ══════════════════════════════════
++print("=" * 70); print("7 -- static: no order/cancel/auth call exists outside the isolated component"); print("=" * 70)
++FORBIDDEN = {"create_order", "create_market_order", "create_limit_order", "create_stop_order",
++             "cancel_order", "cancel_all_orders", "cancel_orders", "edit_order", "withdraw",
++             "transfer", "fetch_balance", "set_sandbox_mode", "set_leverage", "set_margin_mode"}
++src_files = [f for f in os.listdir(_ROOT) if f.endswith(".py")]
++hits = []   # (file, enclosing class, method name)
++for fn in src_files:
++    tree = ast.parse(open(os.path.join(_ROOT, fn), encoding="utf-8").read())
++
++    class V(ast.NodeVisitor):
++        def __init__(self): self.stack = []
++        def visit_ClassDef(self, n):
++            self.stack.append(n.name); self.generic_visit(n); self.stack.pop()
++        def visit_Call(self, n):
++            f = n.func
++            if isinstance(f, ast.Attribute) and f.attr in FORBIDDEN:
++                hits.append((fn, self.stack[-1] if self.stack else "<module>", f.attr))
++            self.generic_visit(n)
++    V().visit(tree)
++allowed = {("quantex_engine.py", "IdempotentOrderSubmitter")}
++# DataFetcher legitimately calls set_sandbox_mode for read-only testnet MARKET DATA only
++allowed_methods = {("quantex_engine.py", "DataFetcher", "set_sandbox_mode")}
++bad = [h for h in hits if (h[0], h[1]) not in allowed and h not in allowed_methods]
++check("forbidden exchange methods are called ONLY inside IdempotentOrderSubmitter "
++      "(and DataFetcher's read-only sandbox data toggle)", bad == [])
++if bad:
++    print("   offending call sites:", bad)
++for cls_name in ("ExecutionEngine", "BrokerAdapter"):
++    check(f"{cls_name} contains no forbidden exchange call",
++          not [h for h in hits if h[1] == cls_name])
++# the submitter is never instantiated by production code
++inst = []
++for fn in src_files:
++    for n in ast.walk(ast.parse(open(os.path.join(_ROOT, fn), encoding="utf-8").read())):
++        if isinstance(n, ast.Call) and isinstance(n.func, (ast.Name, ast.Attribute)):
++            nm = n.func.id if isinstance(n.func, ast.Name) else n.func.attr
++            if nm == "IdempotentOrderSubmitter":
++                inst.append(fn)
++check("IdempotentOrderSubmitter is never instantiated by any production module", inst == [])
++eng_src = open(os.path.join(_ROOT, "quantex_engine.py"), encoding="utf-8").read()
++ee_tree = [n for n in ast.parse(eng_src).body if isinstance(n, ast.ClassDef) and n.name == "ExecutionEngine"][0]
++names = {n.id for n in ast.walk(ee_tree) if isinstance(n, ast.Name)} | \
++        {n.attr for n in ast.walk(ee_tree) if isinstance(n, ast.Attribute)}
++check("ExecutionEngine never references ccxt, CCXT_OK, the submitter or any gateway",
++      not ({"ccxt", "CCXT_OK", "IdempotentOrderSubmitter", "SimulatedOrderGateway"} & names))
++
++# ══ 8. dashboard: hostile payloads, INCLUDING the operator opt-in env ══
++print("=" * 70); print("8 -- /api/start hostile payloads with QUANTEX_ALLOW_LIVE_TRADING + token set"); print("=" * 70)
++qe.ccxt = _real_ccxt                     # app/scanner import paths expect the real module object
++os.environ["QUANTEX_ALLOW_LIVE_TRADING"] = "1"
++os.environ["QUANTEX_API_TOKEN"] = "p0-test-token"
++sys.modules.pop("app", None)
++import app as _app  # noqa: E402
++import multi_symbol as _ms  # noqa: E402
++_orig_start = _ms.MultiSymbolScanner.start
++_ms.MultiSymbolScanner.start = lambda self: None
++H = {"Authorization": "Bearer p0-test-token"}
++attacks = [
++    {"dry_run": False, "testnet": False, "live": True, "api_key": "k", "api_secret": "s"},
++    {"dry_run": False, "testnet": True},
++    {"dry_run": False, "market_data_mode": "testnet"},
++    {"dry_run": "false"}, {"dry_run": 0}, {"dry_run": None},
++    {"execution_backend": "exchange", "dry_run": False},
++    {"exchange": "binance", "dry_run": False, "testnet": False},
++]
++qe.ccxt = ccxt_spy
++before = len(ccxt_spy.constructed)
++try:
++    cl = _app.app.test_client()
++    for i, p in enumerate(attacks):
++        resp = cl.post("/api/start", json={**p, "watchlist": ["BTC/USDT"]}, headers=H)
++        body = resp.get_json() or {}
++        tag = f"opt-in attack {i} {sorted(p)}"
++        check(f"{tag}: accepted but forced to paper/public",
++              resp.status_code == 200 and body.get("dry_run") is True and body.get("testnet") is False
++              and body.get("execution_backend") == "paper" and body.get("market_data_mode") == "public")
++        check(f"{tag}: server reports live trading NOT allowed",
++              body.get("live_trading_allowed_on_server") is False)
++        sc = _app.SCANNER
++        sym_cfg = _ms.build_symbol_cfg(sc.base_cfg, "BTC/USDT", sc.timeframe, body["max_risk_per_trade_pct"])
++        try:
++            eng = qe.ExecutionEngine(sym_cfg)
++            ok = eng.dry_run is True and not sym_cfg.get("api_key") and not sym_cfg.get("api_secret")
++        except qe.PaperOnlyReleaseError:
++            ok = False
++        check(f"{tag}: worker config builds a paper-only ExecutionEngine with no credentials", ok)
++    r401 = cl.post("/api/start", json={"watchlist": ["BTC/USDT"], "dry_run": False})
++    check("opt-in server still rejects an unauthenticated start (401)", r401.status_code == 401)
++finally:
++    _ms.MultiSymbolScanner.start = _orig_start
++    os.environ.pop("QUANTEX_ALLOW_LIVE_TRADING", None)
++    os.environ.pop("QUANTEX_API_TOKEN", None)
++    sys.modules.pop("app", None)
++check("RECORD: no ccxt client of any kind was constructed by any hostile-payload route",
++      len(ccxt_spy.constructed) == before)
++
++# ══ 9. legacy entry points ═════════════════════════════════════════════
++print("=" * 70); print("9 -- legacy entry points cannot reach execution"); print("=" * 70)
++check("QuantexUltimate.run is the refusing legacy stub (LegacyLoopUnsupportedError defined)",
++      hasattr(qe, "LegacyLoopUnsupportedError"))
++qe.ccxt = _real_ccxt
++
++print("=" * 70)
++if FAILURES:
++    print(f"RESULT: {len(FAILURES)} FAILURE(S):")
++    for f in FAILURES:
++        print("  -", f)
++    sys.exit(1)
++print("ALL TESTS PASSED")
++sys.exit(0)

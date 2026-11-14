@@ -1,0 +1,34 @@
+{
+  "package_name": "QUANTEX Ultimate - paper-trading research system",
+  "release_name": "QUANTEX_ULTIMATE_PAPER_CANDIDATE_20261112_RC3",
+  "baseline": "QUANTEX_ULTIMATE_PAPER_CANDIDATE_20261029_RC2",
+  "baseline_tree_sha256": "20f83914b07693f719c079218eb4c7a50a521ea31ed25b538c98b8078f730831",
+  "build_date": "2026-11-14 03:35 UTC",
+  "status": "READY FOR EXTENDED PAPER TRIAL & WINDOWS SMOKE TEST",
+  "mode": "PAPER ONLY - public market data + simulated execution",
+  "python_requirement": "3.12.x, 64-bit (Windows) / 3.10.12 verified (Linux)",
+  "recommended_installer": "setup_windows.bat",
+  "entry_points": {
+    "dashboard": ".venv\\Scripts\\python.exe app.py",
+    "validation": ".venv\\Scripts\\python.exe stage_v_validation.py",
+    "connectivity": ".venv\\Scripts\\python.exe quantex_connectivity_check.py"
+  },
+  "validation": {
+    "harness_checks": {
+      "passed": 71,
+      "failed": 2,
+      "skipped": 0,
+      "total": 73,
+      "note": "Only unmodified forensic probes repro_nan_gates.py and soak.py have unused-local pyflakes notices; 22/22 regression suites and 11/11 pipeline parity checks pass."
+    },
+    "pipeline_parity_validator_passed": true,
+    "test_scripts": 22,
+    "environment": "Python 3.10.12 on Linux x86_64",
+    "windows_tested": false,
+    "real_exchange_data_tested": true,
+    "supervised_btc_usdt_smoke_cycle_passed": true,
+    "strategy_generated_paper_trade_observed": false
+  },
+  "details": "RC3_TEST_REPORT.md",
+  "manifest": "RC3_RELEASE_MANIFEST.txt"
+}

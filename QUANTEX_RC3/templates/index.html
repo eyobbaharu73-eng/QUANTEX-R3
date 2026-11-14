@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QUANTEX — Research Console</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="shell">
+
+  <!-- ── Brand ──────────────────────────────────────────────── -->
+  <div class="brand">
+    <div class="brand-mark">Q</div>
+    <div class="brand-text">
+      QUANTEX
+      <small>Research Console</small>
+    </div>
+  </div>
+
+  <!-- ── Top bar ─────────────────────────────────────────────── -->
+  <div class="topbar">
+    <div class="topbar-stats">
+      <!-- status pill -->
+      <div id="tbPill" class="pill idle">
+        <span class="dot"></span>
+        <span id="tbPillText">idle</span>
+      </div>
+      <div class="stat">
+        <span class="k">Scanner</span>
+        <span class="v mono" id="tbScanner">—</span>
+      </div>
+      <div class="stat">
+        <span class="k">Watchlist</span>
+        <span class="v mono" id="tbWatchlist">—</span>
+      </div>
+      <div class="stat">
+        <span class="k">Timeframe</span>
+        <span class="v mono" id="tbTimeframe">—</span>
+      </div>
+      <div class="stat">
+        <span class="k">Cycle</span>
+        <span class="v mono" id="tbCycle">—</span>
+      </div>
+      <div class="stat">
+        <span class="k">Trades</span>
+        <span class="v mono" id="tbTrades">—</span>
+      </div>
+      <div class="stat">
+        <span class="k">Equity</span>
+        <span class="v mono" id="tbEquity">—</span>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;flex-shrink:0;">
+      <button class="btn" id="stopBtn" disabled onclick="stopScanner()">■ Stop</button>
+      <button class="btn primary" id="startBtn" onclick="startScanner()">▶ Start</button>
+    </div>
+  </div>
+
+  <div id="modeBanner" class="card" style="margin:12px 0 14px;padding:10px 14px;border-left:3px solid #38bdf8;">
+    <span class="mono" id="modeBannerText">MODE: PAPER · MARKET DATA: PUBLIC · EXECUTION: SIMULATED</span>
+  </div>
+
+  <!-- ── Sidebar nav ─────────────────────────────────────────── -->
+  <nav class="nav">
+    <div class="nav-group-label">Monitor</div>
+    <div class="nav-item active" data-view="overview">
+      <span class="icon">◎</span> Overview
+    </div>
+    <div class="nav-item" data-view="portfolio">
+      <span class="icon">⬡</span> Portfolio
+    </div>
+    <div class="nav-item" data-view="research">
+      <span class="icon">⬢</span> Research
+    </div>
+    <div class="nav-item" data-view="candidates">
+      <span class="icon">⟐</span> Ranking
+    </div>
+
+    <div class="nav-group-label">Evidence</div>
+    <div class="nav-item" data-view="trades">
+      <span class="icon">◈</span> Trades
+      <span class="badge" id="navTradesBadge">0</span>
+    </div>
+    <div class="nav-item" data-view="signals">
+      <span class="icon">◇</span> Signals
+    </div>
+    <div class="nav-item" data-view="analytics">
+      <span class="icon">≋</span> Analytics
+    </div>
+    <div class="nav-item" data-view="readiness">
+      <span class="icon">✓</span> Readiness
+    </div>
+
+    <div class="nav-group-label">Debug</div>
+    <div class="nav-item" data-view="health">
+      <span class="icon">♡</span> Health
+    </div>
+    <div class="nav-item" data-view="errors">
+      <span class="icon">△</span> Errors
+    </div>
+
+    <div class="nav-group-label">Config</div>
+    <div class="nav-item" data-view="control">
+      <span class="icon">⚙</span> Control
+    </div>
+    <div class="nav-item" data-view="replay">
+      <span class="icon">↺</span> Replay
+    </div>
+  </nav>
+
+  <!-- ── Main content ─────────────────────────────────────────── -->
+  <main class="main">
+
+    <!-- Toast notifications -->
+    <div class="toast-stack" id="toasts"></div>
+
+    <!-- ── OVERVIEW ─────────────────────────────────────────── -->
+    <div class="view active" data-view="overview">
+      <div class="view-header">
+        <div>
+          <div class="view-title">Overview</div>
+          <div class="view-sub">Live scanner state</div>
+        </div>
+      </div>
+
+      <div class="grid cols-4" style="margin-bottom:14px;">
+        <div class="card kpi">
+          <div class="card-title">Symbols Online</div>
+          <div class="kpi-value" id="kpiSymbolsOnline">—</div>
+          <div class="kpi-foot" id="kpiSymbolsOnlineFoot">—</div>
+        </div>
+        <div class="card kpi">
+          <div class="card-title">Open Positions</div>
+          <div class="kpi-value" id="kpiOpenPositions">—</div>
+          <div class="kpi-foot" id="kpiOpenPositionsFoot">—</div>
+        </div>
+        <div class="card kpi">
+          <div class="card-title">Closed Trades</div>
+          <div class="kpi-value" id="kpiClosedTrades">—</div>
+        </div>
+        <div class="card kpi">
+          <div class="card-title">Drawdown</div>
+          <div class="kpi-value" id="kpiDrawdown">—</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:14px;">
+        <div class="card-title">Symbol Heatmap</div>
+        <div class="heatmap" id="heatmap"></div>
+        <div class="muted" id="heatmapMeta" style="font-size:11px;margin-top:8px;"></div>
+      </div>
+
+      <div class="card" style="margin-bottom:14px;">
+        <div class="card-title">Readiness Gate</div>
+        <div id="overviewGate"><div class="muted">Waiting for data…</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Last Cycle — Candidates</div>
+        <div id="overviewCycle"><div class="muted">No cycle data yet.</div></div>
+      </div>
+
+      <div id="startupProgress" style="margin-top:14px;"></div>
+    </div>
+
+    <!-- ── PORTFOLIO ─────────────────────────────────────────── -->
+    <div class="view" data-view="portfolio">
+      <div class="view-header">
+        <div>
+          <div class="view-title">Portfolio</div>
+          <div class="view-sub">Exposure, positions, and P&amp;L</div>
+        </div>
+      </div>
+
+      <div class="grid cols-4" style="margin-bottom:14px;">
+        <div class="card kpi">
+          <div class="card-title">Risk Used</div>
+          <div class="kpi-value" id="pfRiskUsed">—</div>
+          <div class="kpi-foot" id="pfRiskBudget">—</div>
+        </div>
+        <div class="card kpi">
+          <div class="card-title">Concurrent Slots</div>
+          <div class="kpi-value" id="pfSlots">—</div>
+          <div class="kpi-foot" id="pfSlotsFoot">—</div>
+        </div>
+        <div class="card kpi">
+          <div class="card-title">Daily P&amp;L</div>
+          <div class="kpi-value" id="pfDaily">—</div>
+        </div>
+        <div class="card kpi">
+          <div class="card-title">Weekly P&amp;L</div>
+          <div class="kpi-value" id="pfWeekly">—</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:14px;">
+        <div class="card-title">Asset Group Exposure</div>
+        <div id="pfGroups"><div class="muted">No open positions.</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Open Positions</div>
+        <div class="table-wrap">
+          <table id="pfOpenTable">
+            <thead>
+              <tr><th>Symbol</th><th>Direction</th><th>Entry</th><th>Opened</th><th>Confidence</th></tr>
+            </thead>
+            <tbody><tr><td colspan="5" class="empty-state">No open positions</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── RESEARCH ──────────────────────────────────────────── -->
+    <div class="view" data-view="research">
+      <div class="view-header">
+        <div>
+          <div class="view-title">Research</div>
+          <div class="view-sub">Evidence quality and dataset diversity</div>
+        </div>
+      </div>
+
+      <div class="grid cols-4" style="margin-bottom:14px;">
+        <div class="card kpi">
+          <div class="card-title">Trades / Day</div>
+          <div class="kpi-value" id="rsRate">—</div>
+        </div>
+        <div class="card kpi">
+          <div class="card-title">Avg Hold Time</div>
+          <div class="kpi-value" id="rsHold">—</div>
+        </div>
+        <div class="card kpi">
+          <div class="card-title">ETA to 300 Trades</div>
+          <div class="kpi-value mono" style="font-size:13px;" id="rsEta">—</div>
+        </div>
+        <div class="card kpi">
+          <div class="card-title">Remaining</div>
+          <div class="kpi-value" id="rsRemaining">—</div>
+        </div>
+      </div>
+
+      <div class="grid cols-3" style="margin-bottom:14px;">
+        <div class="card">
+          <div class="card-title">Symbol Diversity <span class="muted" id="rsSymEnt"></span></div>
+          <div id="rsSymCounts"><div class="muted">No data.</div></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Session Diversity <span class="muted" id="rsSessEnt"></span></div>
+          <div id="rsSessCounts"><div class="muted">No data.</div></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Regime Diversity <span class="muted" id="rsRegEnt"></span></div>
+          <div id="rsRegCounts"><div class="muted">No data.</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Scan Order Fairness</div>
+        <div id="rsFairness"><div class="muted">No cycle data yet.</div></div>
+      </div>
+    </div>
+
+    <!-- ── RANKING / CANDIDATES ──────────────────────────────── -->
+    <div class="view" data-view="candidates">
+      <div class="view-header">
+        <div>
+          <div class="view-title">Ranking</div>
+          <div class="view-sub">This cycle's ranked candidate batch</div>
+        </div>
+        <button class="btn ghost" onclick="loadCandidates()">↻ Refresh</button>
+      </div>
+      <div id="candidatesBody"><div class="muted">No cycle data yet.</div></div>
+    </div>
+
+    <!-- ── TRADES ────────────────────────────────────────────── -->
+    <div class="view" data-view="trades">
+      <div class="view-header">
+        <div>
+          <div class="view-title">Trades</div>
+          <div class="view-sub">All paper trades — click a row to replay</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <select id="tradesSymbolFilter" class="field" style="margin:0;font-size:12px;padding:5px 8px;">
+            <option value="">All symbols</option>
+          </select>
+          <button class="btn ghost" onclick="loadTrades()">↻ Refresh</button>
+          <button class="btn ghost" onclick="exportCsv()">⤓ Export CSV</button>
+        </div>
+      </div>
+      <div id="exportLinks" style="margin-bottom:10px;"></div>
+      <div class="table-wrap" id="tradesBody">
+        <table id="tradesTable">
+          <thead>
+            <tr>
+              <th>ID</th><th>Symbol</th><th>Direction</th><th>Opened</th><th>Closed</th>
+              <th>Entry</th><th>Exit</th><th>P/L %</th><th>Result</th><th>Regime</th>
+            </tr>
+          </thead>
+          <tbody><tr><td colspan="10" class="empty-state">No closed trades yet.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── SIGNALS ───────────────────────────────────────────── -->
+    <div class="view" data-view="signals">
+      <div class="view-header">
+        <div>
+          <div class="view-title">Signals</div>
+          <div class="view-sub">All generated signals — approved and rejected</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span class="chip" id="rejectedOnlyChip" onclick="toggleRejectedOnly()">Rejected only</span>
+          <button class="btn ghost" onclick="loadSignals()">↻ Refresh</button>
+        </div>
+      </div>
+      <div class="table-wrap" id="signalsBody">
+        <table id="signalsTable">
+          <thead>
+            <tr>
+              <th>Time</th><th>Symbol</th><th>Signal</th><th>Grade</th><th>Confidence</th>
+              <th>Approved</th><th>Rejection Reason</th><th>Regime</th>
+            </tr>
+          </thead>
+          <tbody><tr><td colspan="8" class="empty-state">No signals yet.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── ANALYTICS ─────────────────────────────────────────── -->
+    <div class="view" data-view="analytics">
+      <div class="view-header">
+        <div>
+          <div class="view-title">Analytics</div>
+          <div class="view-sub">Portfolio-wide statistical summary</div>
+        </div>
+        <button class="btn ghost" onclick="loadAnalytics()">↻ Refresh</button>
+      </div>
+      <div id="analyticsBody"><div class="muted">Run the scanner and collect trades first.</div></div>
+    </div>
+
+    <!-- ── READINESS ─────────────────────────────────────────── -->
+    <div class="view" data-view="readiness">
+      <div class="view-header">
+        <div>
+          <div class="view-title">Readiness Gate</div>
+          <div class="view-sub">Evidence requirements before testnet</div>
+        </div>
+        <button class="btn ghost" onclick="loadReadiness()">↻ Refresh</button>
+      </div>
+      <div id="readinessBody"><div class="muted">Waiting for data…</div></div>
+    </div>
+
+    <!-- ── HEALTH ────────────────────────────────────────────── -->
+    <div class="view" data-view="health">
+      <div class="view-header">
+        <div>
+          <div class="view-title">Health</div>
+          <div class="view-sub">Calibration, drift, and system scores per symbol</div>
+        </div>
+        <button class="btn ghost" onclick="loadHealth()">↻ Refresh</button>
+      </div>
+      <div id="healthBody"><div class="muted">Waiting for data…</div></div>
+    </div>
+
+    <!-- ── ERRORS ────────────────────────────────────────────── -->
+    <div class="view" data-view="errors">
+      <div class="view-header">
+        <div>
+          <div class="view-title">Errors</div>
+          <div class="view-sub">Last 300 warnings and errors from all symbols</div>
+        </div>
+        <button class="btn ghost" onclick="loadErrors()">↻ Refresh</button>
+      </div>
+      <div id="errorsBody"><div class="muted">No errors logged.</div></div>
+    </div>
+
+    <!-- ── CONTROL ───────────────────────────────────────────── -->
+    <div class="view" data-view="control">
+      <div class="view-header">
+        <div>
+          <div class="view-title">Control</div>
+          <div class="view-sub">Configure and start the multi-symbol scanner</div>
+        </div>
+      </div>
+
+      <div class="grid cols-2">
+        <div class="card">
+          <div class="card-title">Watchlist</div>
+          <div class="checklist" id="watchlistChips">
+            <!-- populated by script.js from /api/config -->
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Configuration</div>
+          <div class="field">
+            <label>Timeframe</label>
+            <select id="cfgTimeframe">
+              <option value="5m">5m</option>
+              <option value="15m">15m</option>
+              <option value="30m">30m</option>
+              <option value="1h" selected>1h</option>
+              <option value="2h">2h</option>
+              <option value="4h">4h</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Initial equity per symbol ($)</label>
+            <input id="cfgEquity" type="number" value="10000" min="100" step="100">
+          </div>
+          <div class="field">
+            <label>Max concurrent positions</label>
+            <input id="cfgMaxConcurrent" type="number" value="6" min="1" max="20">
+          </div>
+          <div class="field">
+            <label>Max total portfolio risk (%)</label>
+            <input id="cfgTotalRisk" type="number" value="2" min="0.1" max="20" step="0.1">
+          </div>
+          <div class="field">
+            <label>Max risk per trade (%)</label>
+            <input id="cfgTradeRisk" type="number" value="0.5" min="0.1" max="5" step="0.1">
+          </div>
+          <div class="field">
+            <label>Mode</label>
+            <select id="cfgDryRun">
+              <option value="true" selected>Paper (dry run)</option>
+              <option value="false">Live broker (not implemented)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:16px;display:flex;gap:12px;">
+        <button class="btn primary" id="startBtnControl" onclick="startScanner()">▶ Start scanner</button>
+        <button class="btn danger" id="stopBtnControl" disabled onclick="stopScanner()">■ Stop scanner</button>
+      </div>
+    </div>
+
+    <!-- ── REPLAY ────────────────────────────────────────────── -->
+    <div class="view" data-view="replay">
+      <div class="view-header">
+        <div>
+          <div class="view-title">Replay</div>
+          <div class="view-sub">Reconstruct the exact market state at any trade entry</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:14px;">
+        <div class="card-title">Trade ID</div>
+        <div style="display:flex;gap:10px;align-items:center;">
+          <input id="replayId" type="text" placeholder="Paste a Trade ID from the Trades tab…"
+                 style="flex:1;background:var(--bg-inset);border:1px solid var(--border);
+                        border-radius:var(--radius);padding:8px 10px;color:var(--text);
+                        font-family:var(--font-mono);font-size:12.5px;">
+          <button class="btn primary" onclick="loadReplay()">↺ Replay</button>
+        </div>
+      </div>
+
+      <div id="replayBody"><div class="muted">Enter a Trade ID and click Replay.</div></div>
+    </div>
+
+    <!-- ── AI REVIEW (no nav entry — loaded programmatically) ── -->
+    <div class="view" data-view="ai-review" style="display:none;">
+      <div id="aiReviewBody"></div>
+    </div>
+
+  </main>
+</div>
+
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>

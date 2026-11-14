@@ -1,0 +1,453 @@
+{
+  "generated_at": "2026-11-14T03:27:23.418192",
+  "total_checks": 73,
+  "passed": 71,
+  "failed": 2,
+  "skipped_not_installed": 0,
+  "pipeline_parity_validator_passed": true,
+  "overall_status": "FAIL",
+  "results_by_section": {
+    "static": [
+      {
+        "name": "ast.parse: app.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "ast.parse: check_system.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "ast.parse: diagnose_installation.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "ast.parse: historical_data_acquisition.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "ast.parse: historical_dataset_loader.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "ast.parse: multi_symbol.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "ast.parse: probe_concurrency.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "ast.parse: probe_failopen.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "ast.parse: probe_leak.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "ast.parse: probe_secret.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "ast.parse: probe_timing2.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "ast.parse: probe_timing3.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "ast.parse: probe_window.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "ast.parse: quantex_connectivity_check.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "ast.parse: quantex_engine.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "ast.parse: repro_accounting.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "ast.parse: repro_api.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "ast.parse: repro_engine.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "ast.parse: repro_nan_gates.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "ast.parse: runtime_validation.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "ast.parse: setup_check.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "ast.parse: soak.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "ast.parse: verify_install.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "ast.parse: verify_installation.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "pyflakes: app.py",
+        "passed": true,
+        "detail": "clean (cosmetic-only findings filtered)",
+        "error": null
+      },
+      {
+        "name": "pyflakes: check_system.py",
+        "passed": true,
+        "detail": "clean (cosmetic-only findings filtered)",
+        "error": null
+      },
+      {
+        "name": "pyflakes: diagnose_installation.py",
+        "passed": true,
+        "detail": "clean (cosmetic-only findings filtered)",
+        "error": null
+      },
+      {
+        "name": "pyflakes: historical_data_acquisition.py",
+        "passed": true,
+        "detail": "clean (cosmetic-only findings filtered)",
+        "error": null
+      },
+      {
+        "name": "pyflakes: historical_dataset_loader.py",
+        "passed": true,
+        "detail": "clean (cosmetic-only findings filtered)",
+        "error": null
+      },
+      {
+        "name": "pyflakes: multi_symbol.py",
+        "passed": true,
+        "detail": "clean (cosmetic-only findings filtered)",
+        "error": null
+      },
+      {
+        "name": "pyflakes: probe_concurrency.py",
+        "passed": true,
+        "detail": "clean (cosmetic-only findings filtered)",
+        "error": null
+      },
+      {
+        "name": "pyflakes: probe_failopen.py",
+        "passed": true,
+        "detail": "clean (cosmetic-only findings filtered)",
+        "error": null
+      },
+      {
+        "name": "pyflakes: probe_leak.py",
+        "passed": true,
+        "detail": "clean (cosmetic-only findings filtered)",
+        "error": null
+      },
+      {
+        "name": "pyflakes: probe_secret.py",
+        "passed": true,
+        "detail": "clean (cosmetic-only findings filtered)",
+        "error": null
+      },
+      {
+        "name": "pyflakes: probe_timing2.py",
+        "passed": true,
+        "detail": "clean (cosmetic-only findings filtered)",
+        "error": null
+      },
+      {
+        "name": "pyflakes: probe_timing3.py",
+        "passed": true,
+        "detail": "clean (cosmetic-only findings filtered)",
+        "error": null
+      },
+      {
+        "name": "pyflakes: probe_window.py",
+        "passed": true,
+        "detail": "clean (cosmetic-only findings filtered)",
+        "error": null
+      },
+      {
+        "name": "pyflakes: quantex_connectivity_check.py",
+        "passed": true,
+        "detail": "clean (cosmetic-only findings filtered)",
+        "error": null
+      },
+      {
+        "name": "pyflakes: quantex_engine.py",
+        "passed": true,
+        "detail": "clean (cosmetic-only findings filtered)",
+        "error": null
+      },
+      {
+        "name": "pyflakes: repro_accounting.py",
+        "passed": true,
+        "detail": "clean (cosmetic-only findings filtered)",
+        "error": null
+      },
+      {
+        "name": "pyflakes: repro_api.py",
+        "passed": true,
+        "detail": "clean (cosmetic-only findings filtered)",
+        "error": null
+      },
+      {
+        "name": "pyflakes: repro_engine.py",
+        "passed": true,
+        "detail": "clean (cosmetic-only findings filtered)",
+        "error": null
+      },
+      {
+        "name": "pyflakes: repro_nan_gates.py",
+        "passed": false,
+        "detail": "2 non-cosmetic finding(s)",
+        "error": "/app/applet/QUANTEX_RC3/repro_nan_gates.py:28:9: local variable 'initial_equity' is assigned to but never used\n/app/applet/QUANTEX_RC3/repro_nan_gates.py:33:9: local variable 'e' is assigned to but never used"
+      },
+      {
+        "name": "pyflakes: runtime_validation.py",
+        "passed": true,
+        "detail": "clean (cosmetic-only findings filtered)",
+        "error": null
+      },
+      {
+        "name": "pyflakes: setup_check.py",
+        "passed": true,
+        "detail": "clean (cosmetic-only findings filtered)",
+        "error": null
+      },
+      {
+        "name": "pyflakes: soak.py",
+        "passed": false,
+        "detail": "1 non-cosmetic finding(s)",
+        "error": "/app/applet/QUANTEX_RC3/soak.py:40:9: local variable 'feat' is assigned to but never used"
+      },
+      {
+        "name": "pyflakes: verify_install.py",
+        "passed": true,
+        "detail": "clean (cosmetic-only findings filtered)",
+        "error": null
+      },
+      {
+        "name": "pyflakes: verify_installation.py",
+        "passed": true,
+        "detail": "clean (cosmetic-only findings filtered)",
+        "error": null
+      },
+      {
+        "name": "import: quantex_engine",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "import: multi_symbol",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "import: app",
+        "passed": true,
+        "detail": "",
+        "error": null
+      }
+    ],
+    "regression": [
+      {
+        "name": "test_check_system.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "test_data_acquisition.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "test_execution_safety_boundary.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "test_feature_selection_leak.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "test_historical_dataset_loader.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "test_hostile_exchange_spy.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "test_legacy_cli_boundary.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "test_lookahead_integrity.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "test_model_lifecycle.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "test_paper_accounting.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "test_paper_only_boundary_p0.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "test_production_path_restart_integrity.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "test_public_paper_mode.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "test_rc2_execution_simulation.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "test_rc2_halt_and_lifecycle.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "test_rc3_repairs.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "test_recovery_fixes.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "test_restart_integrity.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "test_rs1_stabilization.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "test_security_fixes.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "test_startup_recovery.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      },
+      {
+        "name": "test_windows_scripts_consistency.py",
+        "passed": true,
+        "detail": "",
+        "error": null
+      }
+    ]
+  }
+}
